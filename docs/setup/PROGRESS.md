@@ -1,0 +1,60 @@
+# Move to own accounts: progress
+
+No secrets in this file. Update it after each step.
+
+## Rules
+- Never push: `origin` belongs to a friend and its push URL is disabled.
+- Supabase project: `lkcypknhjsjswsctvlpn` only (fresh project). CLI: `supabase@3.8.0`.
+- Never run `backend/seed-demo-accounts.mjs`, `backend/live-smoke-audit.mjs` or `backend/verify-demo-secondary-flow.mjs`.
+- Do not edit `backend/.env`. Gemini and Groq keys: light testing only.
+- Keep Supabase Auth (no Firebase). Do not test checkout or call Safepay.
+- Do not delete `.git`; a private repo with fresh history comes later.
+- **The seeded data is permanent.** Never delete, reset or overwrite the 9 accounts, their profiles, teams, venues, courts, slots and matches, or edits made in the app. `testdata:cleanup` is switched off, even with `--yes`. `testdata:seed` only adds slots for new days and matches whose date has passed.
+- No deployment or touch-ups yet. If a database push fails: stop, no reset or repair.
+
+## Checklist
+- [x] Type checks and all 36 test files pass (2026-12-30)
+- [x] Push to origin disabled; unsafe and local files untracked; work committed to `migration/own-accounts`
+- [x] Linked project and both `.env` files confirmed
+- [x] Remote migration state checked: all 23 applied, dry run says up to date
+- [x] 23 migrations applied (already pushed earlier; push skipped)
+- [x] Database verified: 24 tables, RLS on all, backend access works, no client table grants, 2 storage buckets; 0 users
+- [x] Backend (5000) and app (8081) run from current source; Visual C++ runtime installed
+- [x] Supabase Auth URLs set (confirmed by owner)
+- [x] Sign-up (owner has two accounts)
+- [x] Login (owner)
+- [x] Profile
+- [x] Create match
+- [x] Second user joins
+- [x] Captain accepts
+- [x] Chat
+- [x] AI coach
+
+- [ ] Phone testing prepared: Expo Go, same Wi-Fi (only after all PC tests pass)
+
+## Next step
+Owner checks the app by hand, then prepare phone testing with Expo Go (same Wi-Fi). Ask before any firewall change.
+Migrations 20261230000001 to 20261230000004 are applied. Migration 4 was pushed while one unrelated app test failed; it was fixed right after and the full suite has passed since.
+
+## How to start (two terminals, not `npm run dev`: it can run old `backend/dist`)
+From the project root:
+- Backend: `cd backend`, then `npm run dev` (port 5000)
+- App: `cd mobile`, then `npm run web`
+- Open http://localhost:8081
+
+## Notes
+- Leave `EXPO_PUBLIC_API_URL` empty for local work. The browser then uses `localhost:5000`, and a phone uses
+  the PC's Wi-Fi address on port 5000.
+- Ask before any firewall change; allow private networks only.
+- Email confirmation is on and must stay on. Google sign-in is off in Supabase, so its button will not work yet.
+- Supabase's built-in email sender is limited and may refuse addresses outside the project team. For the second
+  test user, create it in Authentication > Users with auto-confirm, or set up SMTP.
+
+## Build phases (approved by owner)
+- [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
+- [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)
+- [x] 3. Rejection, re-requests and re-invites (migration 20261230000002 applied; 20 API, SQL and socket tests pass; browser check comes in phase 7)
+- [x] 4. Leave, cancel, complete, join guards (same migration, plus 20261230000003)
+- [x] 5. Test accounts, venues and matches (migration 20261230000004: several venues per owner). Commands in `backend`: `npm run testdata:seed` (top-up only), `npm run testdata:add-account`. All 9 logins checked in a browser
+- [x] 6. Screen fixes (checked at 360 and 390 px wide)
+- [x] 7. Full test (2026-12-30): 44 of 44 test files pass; all roles checked in a real browser at phone size; privacy checks 23 of 23. Not tested: payments, a real sign-up email, completing a live match on screen, voice, phones

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.env*
+!.env.example
+prod-ca-2021.crt
+demo/identity-manifest.local.json
+demo/identity-manifest.local.json.*.tmp

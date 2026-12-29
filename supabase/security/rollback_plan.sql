@@ -1,0 +1,51 @@
+-- Manual fallback if 20261023000001 causes a verified staging regression.
+-- All DDL is commented: inspect production/staging policy state first and
+-- manually uncomment only after review. Do not restore either former USING (true)
+-- SELECT policy. Rollback is scoped to owner/captain access and changes no rows.
+--
+-- begin;
+-- drop policy if exists "Active accounts can view public courts and own courts"
+--   on public.hub_courts;
+-- create policy "Active hub owners can view own courts"
+--   on public.hub_courts for select to authenticated
+--   using (
+--     exists (
+--       select 1 from public.profiles viewer
+--       where viewer.id = auth.uid() and viewer.account_status = 'ACTIVE'
+--     )
+--     and hub_owner_id = auth.uid()
+--     and exists (
+--       select 1 from public.hub_owner_profiles h where h.user_id = auth.uid()
+--     )
+--   );
+-- drop policy if exists "Captains and users can view active team members"
+--   on public.team_members;
+-- create policy "Active captains can view own team members"
+--   on public.team_members for select to authenticated
+--   using (
+--     exists (
+--       select 1 from public.profiles viewer
+--       where viewer.id = auth.uid() and viewer.account_status = 'ACTIVE'
+--     )
+--     and exists (
+--       select 1 from public.teams t
+--       where t.id = team_members.team_id and t.captain_id = auth.uid()
+--     )
+--     and exists (
+--       select 1 from public.user_roles r
+--       where r.user_id = auth.uid()
+--         and r.role = 'TEAM_CAPTAIN' and r.status = 'ACTIVE'
+--     )
+--   );
+-- notify pgrst, 'reload schema';
+-- revoke all on function public.maidaan_can_view_hub_court(uuid)
+--   from public, anon, authenticated;
+-- drop function public.maidaan_can_view_hub_court(uuid);
+-- revoke all on function public.maidaan_is_active_team_captain(uuid)
+--   from public, anon, authenticated;
+-- drop function public.maidaan_is_active_team_captain(uuid);
+-- commit;
+
+-- After rollback, rerun the catalog and actor checks in post_migration_checks.sql,
+-- adjusting expected policy names. Never disable RLS or grant broad SELECT to
+-- authenticated as a rollback shortcut.

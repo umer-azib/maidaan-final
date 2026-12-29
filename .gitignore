@@ -1,0 +1,71 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+backend/.env
+mobile/.env
+
+# Dependencies
+.npm-cache/
+tools/cloudflared.exe
+tools/render-cli/
+tools/cloudflared-download.exe
+tools/cloudflared-range.part
+tools/.cloudflared-parts/
+.playwright-cli/
+# Local verification screenshots and tunnel download metadata
+output/*.png
+output/playwright/
+output/cloudflared-*
+output/download-cloudflared.mjs
+# Local acceptance evidence and generated design previews
+output/f0-*.json
+output/admin-desk-*.json
+output/audit-dependencies.json
+output/ui-redesign-proposal/
+node_modules/
+backend/node_modules/
+mobile/node_modules/
+
+# Expo
+.expo/
+mobile/.expo/
+.vercel/
+mobile/.vercel/
+
+# Build output
+dist/
+build/
+backend/dist/
+coverage/
+
+# Android generated build output
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+
+# Logs & System
+*.log
+.DS_Store
+
+# Local monorepo root junction
+/app
+
+# Local work files, never published
+output/
+
+# Unsafe legacy scripts: hardcoded passwords or old account IDs
+backend/seed-demo-accounts.mjs
+backend/live-smoke-audit.mjs
+backend/verify-demo-secondary-flow.mjs
+
+# Outdated combined schema; use supabase/migrations instead
+supabase/00_complete_maidaan_schema.sql
+
+# Supabase CLI link details for this computer
+supabase/.temp/
+
+# Local test account logins, never published
+TEST-LOGINS*
+*.local.txt
