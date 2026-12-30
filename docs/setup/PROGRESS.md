@@ -148,3 +148,12 @@ All test files pass.
 - [x] New Google accounts choose a role first. Captain-only and venue-only accounts open where they are set up. A cancelled or failed sign-in returns to login with a message
 - [ ] By hand: a real Google login on the website and in a new APK, and one with the email of an existing account
 - [ ] Add `http://localhost:8081/auth/callback` and `http://localhost:8081/reset-password` to Supabase's redirect URLs to use them locally
+
+## Final round before the APK (2026-12-30)
+- [x] A captain or venue owner role that was removed stays removed on every route (`addRole` in `supabaseRepo.ts` never turns it back on)
+- An admin removes or restores these roles in Supabase: table `user_roles`, column `status`, `REVOKED` or `ACTIVE`. The app has no button for it
+- [x] The server accepts an admin account only after an email and password login (`backend/src/middleware/auth.ts`)
+- [x] Captains no longer receive member emails. Logging out deletes assistant chats from the device
+- [x] Saving a new or empty profile photo deletes the old file. Files another profile shows, and all files of the test accounts, are kept (`backend/src/services/profilePhotos.ts`)
+- [x] Public Terms page at `/terms`. Words: `mobile/components/landing/terms.ts`
+- The website and the backend must be deployed together

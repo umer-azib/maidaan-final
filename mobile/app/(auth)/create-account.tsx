@@ -21,6 +21,8 @@ import {isStrongPassword, PASSWORD_HELP} from '../../utils/passwordPolicy';
 import {PasswordRequirements} from '../../components/ui/PasswordRequirements';
 import {VerificationResend} from '../../components/ui/VerificationResend';
 
+const TERMS_NEEDED = "Please agree to the Terms and Privacy Policy to continue.";
+
 export default function CreateAccountScreen() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,7 +66,7 @@ export default function CreateAccountScreen() {
 
     if (!acceptedTerms) {
       nextErrors.terms =
-        "You must agree to the Terms of Service and Privacy Policy to continue";
+        TERMS_NEEDED;
     }
 
     setErrors(nextErrors);
@@ -105,7 +107,7 @@ export default function CreateAccountScreen() {
   const handleGoogleSignup = async () => {
     if (isSubmitting) return;
     if (!acceptedTerms) {
-      setErrors({ terms: "Please accept the community terms to continue." });
+      setErrors({ terms: TERMS_NEEDED });
       return;
     }
     setIsSubmitting(true);
@@ -297,7 +299,7 @@ export default function CreateAccountScreen() {
               }}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: acceptedTerms }}
-              accessibilityLabel="Accept Terms of Service and Privacy Policy"
+              accessibilityLabel="Accept the Terms and Privacy Policy"
               className="flex-row items-start mt-4 mb-2 active:opacity-80"
             >
               <View
@@ -313,8 +315,7 @@ export default function CreateAccountScreen() {
               </View>
 
               <Text className="text-[#A0A5AD] text-xs leading-relaxed flex-1 font-normal">
-                I agree to the Maidaan Fair Play Code of Conduct, Rules of Play,
-                and Community Terms.
+                I agree to the Terms and have read the Privacy Policy.
               </Text>
             </Pressable>
 
@@ -324,17 +325,14 @@ export default function CreateAccountScreen() {
               </Text>
             )}
 
-            {/* Outside the checkbox, so opening it never ticks the box. On the website a new tab keeps the typed details. */}
-            <Link
-              href="/privacy"
-              target="_blank"
-              rel="noopener"
-              style={{ alignSelf: "flex-start", marginLeft: 32, lineHeight: 44 }}
-            >
-              <Text className="text-brand-primary text-xs font-semibold underline">
-                Read our Privacy Policy
-              </Text>
-            </Link>
+            {/* Outside the checkbox, so opening one never ticks the box. On the website a new tab keeps the typed details. */}
+            <View className="flex-row flex-wrap ml-8" style={{ columnGap: 24 }}>
+              {([["/terms", "Read the Terms"], ["/privacy", "Read our Privacy Policy"]] as const).map(([href, label]) => (
+                <Link key={href} href={href} target="_blank" rel="noopener" style={{ lineHeight: 44 }}>
+                  <Text className="text-brand-primary text-xs font-semibold underline">{label}</Text>
+                </Link>
+              ))}
+            </View>
 
             {/* Submit Button */}
             <View className="mt-6">

@@ -420,8 +420,7 @@ export default function CaptainTeamScreen() {
                       </View>
 
                       <Text className="text-[#A0A5AD] text-xs font-mono mt-0.5">
-                        {member.userEmail ||
-                          `Member ID: ${member.userId.slice(0, 8)}...`}
+                        {`Member ID: ${member.userId.slice(0, 8)}...`}
                       </Text>
                     </View>
                   </View>

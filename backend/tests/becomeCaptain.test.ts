@@ -55,12 +55,59 @@ test('asking again never renames a team the captain edited', async () => {
   assert.equal((await call(player, 'POST', '/api/profile/become-captain')).body.captainProfile.teamName, 'Gulberg Smashers');
 });
 
-test('a captain role an admin removed stays removed', async (t) => {
+const captainProfile = { teamName: 'Sneaky XI', sports: ['cricket'], skillLevel: 'beginner', primaryLocation: 'Lahore' };
+const hubProfile = { hubName: 'Sneaky Arena', location: 'Gulberg', courtCount: 1, contactNumber: '03001234567', cityId: 'lahore', areaId: 'gulberg', sports: ['padel'] };
+
+test('a captain role an admin removed stays removed on every route until an admin restores it', async () => {
   const user = '00000000-0000-0000-0000-00000000c002';
   await call(user, 'POST', '/api/profile/init', { name: 'Omar Ali' });
   await SupabaseRepo.upsertPlayerProfile({ userId: user, preferredSports: ['cricket'], skillLevel: 'beginner', primaryLocation: 'Lahore' } as any);
-  t.mock.method(SupabaseRepo, 'isRoleRevoked', async () => true);
-  assert.equal((await call(user, 'POST', '/api/profile/become-captain')).status, 403);
-  assert.equal((await call(user, 'PUT', '/api/profile/captain', { teamName: 'Sneaky XI', sports: ['cricket'] })).status, 403);
+  assert.equal((await call(user, 'POST', '/api/profile/become-captain')).status, 200);
+  const team = (await SupabaseRepo.getCaptainTeam(user))!.name;
+  SupabaseRepo.revokeMemoryRole(user, 'TEAM_CAPTAIN');
+  for (const [method, path, body] of [
+    ['POST', '/api/profile/become-captain'], ['POST', '/api/profile/init', { name: 'Omar Ali', role: 'TEAM_CAPTAIN' }],
+    ['PUT', '/api/profile/captain', captainProfile], ['POST', '/api/matches', match], ['GET', '/api/captain/team'],
+    ['PATCH', '/api/captain/team', { name: 'Sneaky XI' }], ['GET', '/api/captain/matches'],
+  ] as const) {
+    const refused = await call(user, method, path, body);
+    assert.equal(refused.status, 403, path);
+    if (path.startsWith('/api/profile')) assert.match(refused.body.error, /captain access was removed/);
+  }
   assert.deepEqual(await SupabaseRepo.getUserRoles(user), ['PLAYER']);
+  assert.equal((await SupabaseRepo.getCaptainTeam(user))!.name, team);
+  await assert.rejects(SupabaseRepo.addRole(user, 'TEAM_CAPTAIN'), /was removed/);
+});
+
+test('a venue owner role an admin removed stays removed on every route', async () => {
+  const user = '00000000-0000-0000-0000-00000000c003';
+  await call(user, 'POST', '/api/profile/init', { name: 'Hina Malik' });
+  assert.equal((await call(user, 'PUT', '/api/profile/hub', hubProfile)).status, 200);
+  assert.ok((await SupabaseRepo.getUserRoles(user)).includes('HUB_OWNER'));
+  SupabaseRepo.revokeMemoryRole(user, 'HUB_OWNER');
+  for (const [method, path, body] of [
+    ['POST', '/api/profile/init', { name: 'Hina Malik', role: 'HUB_OWNER' }], ['PUT', '/api/profile/hub', { ...hubProfile, hubName: 'New name' }],
+    ['GET', '/api/hub/venues'], ['POST', '/api/hub/venues', {}], ['PUT', '/api/hub/venue', {}],
+  ] as const) assert.equal((await call(user, method, path, body)).status, 403, path);
+  assert.deepEqual(await SupabaseRepo.getUserRoles(user), ['PLAYER']);
+  assert.equal((await SupabaseRepo.getHubOwnerProfile(user))!.hub_name, 'Sneaky Arena');
+});
+
+test('nobody can choose admin', async () => {
+  const user = '00000000-0000-0000-0000-00000000c004';
+  assert.equal((await call(user, 'POST', '/api/profile/init', { name: 'Ali Raza', role: 'ADMIN' })).status, 403);
+  for (const role of ['admin', 'Admin', ' ADMIN']) assert.equal((await call(user, 'POST', '/api/profile/init', { name: 'Ali Raza', role })).status, 400);
+  await call(user, 'POST', '/api/profile/init', { name: 'Ali Raza' });
+  for (const [path, body] of [['/api/profile/player', { role: 'ADMIN' }], ['/api/profile/captain', { ...captainProfile, roles: ['ADMIN'] }], ['/api/profile/hub', { ...hubProfile, role: 'ADMIN' }]] as const)
+    assert.equal((await call(user, 'PUT', path, body)).status, 403, path);
+  assert.deepEqual(await SupabaseRepo.getUserRoles(user), ['PLAYER']);
+  assert.equal((await call(user, 'GET', '/api/admin/accounts')).status, 403);
+});
+
+test('a captain never receives a member\'s email address', async () => {
+  const added = await call(player, 'POST', '/api/captain/team/members', { userId: '00000000-0000-0000-0000-00000000c004' });
+  assert.equal(added.status, 201, JSON.stringify(added.body));
+  const roster = await call(player, 'GET', '/api/captain/team/members');
+  assert.ok(roster.body.members.some((m: any) => m.userName === 'Ali Raza'));
+  for (const body of [added.body, roster.body]) assert.doesNotMatch(JSON.stringify(body), /@|email/i);
 });

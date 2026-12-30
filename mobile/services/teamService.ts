@@ -21,7 +21,6 @@ export interface TeamMemberModel {
   teamId: string;
   userId: string;
   userName: string;
-  userEmail?: string;
   memberRole: TeamMemberRole;
   status: TeamMemberStatus;
   joinedAt: string;

@@ -2,7 +2,7 @@
 // Each line describes what the code does today. Change it when the code changes.
 export const POLICY_EMAIL = "cobybrand001@gmail.com";
 export const POLICY_DATE = "30 December 2026";
-export const POLICY_INTRO =
+const INTRO =
   "Maidaan is a student project that covers Lahore. It is not a registered company. This page explains, in plain English, what information the website and Android app use, who can see it and how to have it deleted.";
 
 export interface PolicySection {
@@ -12,8 +12,16 @@ export interface PolicySection {
   points?: { label: string; text: string }[];
   after?: string[];
 }
+/** One public page of rules or promises, shown by PolicyScene. */
+export interface PolicyDoc {
+  title: string;
+  eyebrow: string;
+  date: string;
+  intro: string;
+  sections: PolicySection[];
+}
 
-export const POLICY: PolicySection[] = [
+const SECTIONS: PolicySection[] = [
   {
     id: "collect",
     title: "What we keep",
@@ -36,7 +44,7 @@ export const POLICY: PolicySection[] = [
     id: "google",
     title: "If you use Google sign-in",
     text: [
-      "Google sign-in is optional and may not always be available. If you use it, Google shares your name, email address and profile picture with Supabase, which handles our logins. We never receive your Google password.",
+      "Google sign-in is optional and may not always be available. If you use it, Google shares your name, email address and profile picture with Supabase, which handles our logins. We never receive your Google password. Administrator accounts can't be used with Google.",
       "We use the name and email for your account. The picture's web address may stay in your Supabase login record, but Maidaan does not show it or use it as your profile photo.",
     ],
   },
@@ -58,7 +66,7 @@ export const POLICY: PolicySection[] = [
     points: [
       { label: "Anyone signed in", text: "Open matches, and the name, photo and skill level of the captain and players in a match. Also approved venues with their photos, address and contact number." },
       { label: "Match captains", text: "When you ask to join: your name, photo, sports, skill level, area and message." },
-      { label: "Team captains", text: "The name, email address, sports and skill level of people in their team." },
+      { label: "Team captains", text: "The name, sports and skill level of people in their team, but not their email address or phone number." },
       { label: "Venue owners", text: "The name of the person who booked, with the booking details." },
       { label: "Chat members", text: "Everything sent in that chat, with the sender's name." },
       { label: "Administrators", text: "Account details, phone numbers, areas, venue details and support queries. They need these to approve venues, help people and suspend accounts." },
@@ -89,7 +97,7 @@ export const POLICY: PolicySection[] = [
     title: "What stays on your device",
     text: [
       "Your browser or phone stores your login, light or dark mode, chosen areas, current role, alert choice and whether you have seen the guide.",
-      "It also keeps a copy of recent assistant chats and unsent questions. Logging out does not remove that copy. On a shared device, clear the site or app data as well.",
+      "It also keeps a copy of recent assistant chats and unsent questions. Logging out deletes that copy from the device. The chats stay in your account until you clear them."
     ],
   },
   {
@@ -97,7 +105,7 @@ export const POLICY: PolicySection[] = [
     title: "How long we keep it",
     text: [
       "We have no automatic deletion date. Information stays until you delete it in the app, or until we delete it after you ask.",
-      "You can change your profile details and clear your assistant chats yourself. Removing or replacing a photo takes it off your profile, but the old file stays in storage until you ask us to delete it.",
+      "You can change your profile details and clear your assistant chats yourself. When you remove or replace your profile photo and save, the old file is deleted from storage. Venue photos stay in storage until you ask us to delete them.",
       "Supabase, Render, Vercel, Google and Groq may keep their own logs or backups for a time that they set.",
     ],
   },
@@ -106,7 +114,7 @@ export const POLICY: PolicySection[] = [
     title: "How to ask for deletion",
     text: [
       "There is no delete account button yet. Email us from the address on your account and say whether you want everything deleted or only certain items. We do this by hand, so it is not instant.",
-      "Deleting an account also removes its profile, the matches it created, and its chat messages, assistant chats and support queries. Bookings and uploaded pictures are separate, so we have to delete those by hand too.",
+      "Deleting an account also removes its profile, the matches it created, and its chat messages, assistant chats and support queries. Bookings and stored pictures are separate, so we have to delete those by hand too.",
       "You can also ask what we hold about you, or ask us to correct it.",
     ],
   },
@@ -116,3 +124,5 @@ export const POLICY: PolicySection[] = [
     text: ["If the app starts using information differently, we will update this page and the date at the top."],
   },
 ];
+
+export const PRIVACY: PolicyDoc = { title: "Privacy Policy", eyebrow: "Your information", date: POLICY_DATE, intro: INTRO, sections: SECTIONS };

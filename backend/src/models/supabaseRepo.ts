@@ -282,7 +282,6 @@ export interface TeamMemberOutput {
   teamId: string;
   userId: string;
   userName: string;
-  userEmail?: string;
   memberRole: TeamMemberRole;
   status: TeamMemberStatus;
   joinedAt: string;
@@ -557,6 +556,13 @@ const memoryChatMessages = new Map<string, ChatMessageDbRecord>();
 const memoryHubCourts = new Map<string, HubCourtDbRecord>();
 const memoryHubVerificationRequests = new Map<string, HubVerificationRequestDbRecord>();
 const memoryReports = new Map<string, ReportDbRecord>();
+const memoryRevokedRoles = new Set<string>();
+/** An admin took this role away. Only an admin can give it back. */
+export class RoleRevokedError extends Error {
+  constructor(role: Role) {
+    super(`Your ${{ PLAYER: 'player', TEAM_CAPTAIN: 'captain', HUB_OWNER: 'venue owner', ADMIN: 'admin' }[role]} access was removed. Please contact support.`);
+  }
+}
 const memoryTeams = new Map<string, TeamDbRecord>();
 const memoryTeamMembers = new Map<string, TeamMemberDbRecord>();
 
@@ -582,7 +588,6 @@ async function formatTeamMemberOutput(record: TeamMemberDbRecord): Promise<TeamM
     teamId: record.team_id,
     userId: record.user_id,
     userName: profile ? profile.name : 'Team Player',
-    userEmail: profile?.email,
     memberRole: record.member_role,
     status: record.status,
     joinedAt: record.joined_at,
@@ -775,6 +780,7 @@ export const SupabaseRepo = {
   revokeMemoryRole(userId: string, role: Role): void {
     if (!isTest()) throw new Error('In-memory accounts are only available in test mode.');
     memoryUserRoles.get(userId)?.delete(role);
+    memoryRevokedRoles.add(`${userId}:${role}`);
   },
   // =========================================================================
   // 1. PUBLIC.PROFILES
@@ -893,15 +899,21 @@ export const SupabaseRepo = {
     return roles.includes(role);
   },
 
-  /** True when an admin took this role away. Setup screens must not bring it back. */
+  /** True when an admin took this role away. Nothing the person does may bring it back. */
   async isRoleRevoked(userId: string, role: Role): Promise<boolean> {
-    if (isInMemoryTestMode() || !isValidUuid(userId)) return false;
+    if (isInMemoryTestMode()) return memoryRevokedRoles.has(`${userId}:${role}`);
+    if (!isValidUuid(userId)) return false;
     const { data, error } = await supabaseAdmin
       .from('user_roles').select('status').eq('user_id', userId).eq('role', role).maybeSingle();
     if (error) throw new Error(error.message || 'Failed to load account capabilities.');
     return data?.status === 'REVOKED';
   },
 
+  async assertRoleNotRevoked(userId: string, role: Role): Promise<void> {
+    if (await this.isRoleRevoked(userId, role)) throw new RoleRevokedError(role);
+  },
+
+  /** Gives a role that the account never had. It never turns a removed role back on. */
   async addRole(userId: string, role: Role): Promise<void> {
     const now = new Date().toISOString();
     const isTestMode = isInMemoryTestMode();
@@ -918,13 +930,17 @@ export const SupabaseRepo = {
                 created_at: now,
               },
             ],
-            { onConflict: 'user_id,role' }
+            { onConflict: 'user_id,role', ignoreDuplicates: true }
           );
       if (error) throw new Error(error.message || 'Failed to save account capability.');
+      await this.assertRoleNotRevoked(userId, role);
       return;
     }
 
     if (!isTestMode) throw new Error('A valid user ID is required.');
+    // In tests this also stands in for the admin's own grant of admin access.
+    if (role === 'ADMIN') memoryRevokedRoles.delete(`${userId}:${role}`);
+    await this.assertRoleNotRevoked(userId, role);
     let roles = memoryUserRoles.get(userId);
     if (!roles) {
       roles = new Set<Role>();
@@ -1082,6 +1098,7 @@ export const SupabaseRepo = {
     skillLevel: SkillLevel;
     primaryLocation: string;
   }): Promise<CaptainProfileRecord> {
+    await this.assertRoleNotRevoked(data.userId, 'TEAM_CAPTAIN');
     const now = new Date().toISOString();
     const record: CaptainProfileRecord = {
       user_id: data.userId,
@@ -1176,6 +1193,7 @@ export const SupabaseRepo = {
     subAreaId?: string;
     courtCount: number;
   }): Promise<HubOwnerProfileRecord> {
+    await this.assertRoleNotRevoked(data.userId, 'HUB_OWNER');
     const now = new Date().toISOString();
     const existing = memoryHubOwnerProfiles.get(data.userId);
     const record: HubOwnerProfileRecord = {

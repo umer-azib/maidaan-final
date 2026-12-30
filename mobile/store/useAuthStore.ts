@@ -6,6 +6,7 @@ import { authService } from '../services/authService';
 import { AuthStorage } from '../services/storage';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { clearAssistantCopies } from '../services/assistantCopies';
 import { socketService } from '../services/socketService';
 import { withTimeLimit } from '../utils/timeLimit';
 
@@ -217,10 +218,12 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
 
       return true;
     } catch (err: any) {
-      if (err?.status === 401) {
+      // An admin account opened with Google or an email link is refused. A reset link may still set the password.
+      const adminRefused = err?.code === 'ADMIN_PASSWORD_LOGIN' && !authService.isResettingPassword();
+      if (err?.status === 401 || adminRefused) {
         // Stale or invalid session
         try {
-          await supabase.auth.signOut();
+          await supabase.auth.signOut(adminRefused ? { scope: 'local' } : undefined);
         } catch {
           // ignore
         }
@@ -246,7 +249,7 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
           isInitialized: true,
           isAuthInitialized: true,
           authStatus: 'SIGNED_OUT',
-          errorMessage: null,
+          errorMessage: adminRefused ? err.message : null,
         });
         return false;
       }
@@ -436,4 +439,10 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
 });
 
 export const useAuthStore = create(authStoreCreator);
+
+// Every way of signing out ends here, including an expired session.
+useAuthStore.subscribe((next, previous) => {
+  const out = (state: AuthState) => state.authStatus === 'SIGNED_OUT' && !state.currentUser;
+  if (out(next) && !out(previous)) void clearAssistantCopies().catch(() => {});
+});
 

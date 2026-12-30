@@ -8,7 +8,7 @@ test("the footer is on every signed-in page and on no sign-in page", () => {
   for (const file of fs.readdirSync(app, { recursive: true }).map((name) => name.replaceAll("\\", "/"))) {
     if (!file.endsWith(".tsx") || file.endsWith("_layout.tsx")) continue;
     const segments = file.replace(".tsx", "").split("/");
-    const hidden = ["(auth)", "auth", "index", "privacy"].includes(segments[0]);
+    const hidden = ["(auth)", "auth", "index", "privacy", "terms"].includes(segments[0]);
     assert.equal(showsFooter(segments, true), !hidden, file);
     assert.equal(showsFooter(segments, false), false, file);
   }

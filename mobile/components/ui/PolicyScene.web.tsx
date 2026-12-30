@@ -1,13 +1,13 @@
-// The website's Privacy Policy, in the same design as the front page. Phones use PrivacyScene.tsx.
+// The website's Privacy Policy and Terms, in the same design as the front page. Phones use PolicyScene.tsx.
 import React, { useEffect, useRef } from "react";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { AppearanceButton } from "../theme/AppearanceControls";
-import { POLICY, POLICY_DATE, POLICY_EMAIL, POLICY_INTRO } from "../landing/policy";
+import { POLICY_EMAIL, type PolicyDoc } from "../landing/policy";
 import { Brand, PageLink, SectionLink } from "../landing/WebLinks";
 import "../landing/landing.css";
 
-export default function PrivacyScene() {
+export default function PolicyScene({ doc }: { doc: PolicyDoc }) {
   const scheme = useAppearanceStore((state) => state.resolved);
   const signedIn = useAuthStore((state) => state.authStatus === "READY" || state.authStatus === "ONBOARDING_REQUIRED");
   const page = useRef<HTMLDivElement>(null);
@@ -15,9 +15,9 @@ export default function PrivacyScene() {
     // Lets the arrow and Page Down keys scroll at once, without a click first.
     page.current?.focus({ preventScroll: true });
     const before = document.title;
-    document.title = "Privacy Policy | Maidaan";
+    document.title = `${doc.title} | Maidaan`;
     return () => { document.title = before; };
-  }, []);
+  }, [doc]);
 
   return (
     <div ref={page} tabIndex={-1} className="lp" data-scheme={scheme}>
@@ -34,15 +34,15 @@ export default function PrivacyScene() {
         </div>
       </header>
       <main id="policy" tabIndex={-1} className="lp-wrap lp-policy">
-        <p className="lp-eyebrow">Your information</p>
-        <h1>Privacy Policy</h1>
-        <p className="lp-note">Last updated {POLICY_DATE}</p>
-        <p>{POLICY_INTRO}</p>
+        <p className="lp-eyebrow">{doc.eyebrow}</p>
+        <h1>{doc.title}</h1>
+        <p className="lp-note">Last updated {doc.date}</p>
+        <p>{doc.intro}</p>
         <p>Questions? Email <a href={`mailto:${POLICY_EMAIL}`}>{POLICY_EMAIL}</a>.</p>
         <nav aria-label="On this page">
-          {POLICY.map(({ id, title }) => <SectionLink key={id} id={id}>{title}</SectionLink>)}
+          {doc.sections.map(({ id, title }) => <SectionLink key={id} id={id}>{title}</SectionLink>)}
         </nav>
-        {POLICY.map(({ id, title, text, points, after }) => (
+        {doc.sections.map(({ id, title, text, points, after }) => (
           <section key={id} id={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
             <h2 id={`${id}-title`}>{title}</h2>
             {text?.map((line) => <p key={line}>{line}</p>)}
@@ -63,6 +63,8 @@ export default function PrivacyScene() {
             <PageLink to="/">Home</PageLink>
             {signedIn ? null : <PageLink to="/login">Log in</PageLink>}
             <PageLink to="/support">Contact support</PageLink>
+            <PageLink to="/privacy">Privacy Policy</PageLink>
+            <PageLink to="/terms">Terms</PageLink>
           </nav>
         </div>
       </footer>

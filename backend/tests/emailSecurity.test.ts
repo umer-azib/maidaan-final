@@ -4,7 +4,7 @@ process.env.SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role";
 process.env.SUPABASE_PUBLISHABLE_KEY = "test-public-key";
 process.env.NODE_ENV = "production";
-const { verifyAuthToken } = require("../src/middleware/auth.js");
+const { verifyAuthToken, authenticateSupabaseUser } = require("../src/middleware/auth.js");
 const { supabaseAuth } = require("../src/lib/supabase.js");
 const { SupabaseRepo } = require("../src/models/supabaseRepo.js");
 const { isStrongPassword } = require("../src/services/passwordPolicy.js");
@@ -47,6 +47,34 @@ test("verified email can authenticate with server roles", async (t) => {
   }));
   assert.deepEqual((await verifyAuthToken("verified-token")).roles, ["PLAYER"]);
 });
+test("an admin account works only after an email and password login", async (t) => {
+  const token = (amr?: unknown) => `h.${Buffer.from(JSON.stringify({ sub: "fixture-user", amr })).toString("base64url")}.s`;
+  t.mock.method(supabaseAuth.auth, "getUser", async () => ({
+    data: { user: { id: "fixture-user", email: "a@example.com", email_confirmed_at: "2026-10-22" } },
+    error: null,
+  }));
+  t.mock.method(SupabaseRepo, "getProfile", async () => ({ role: "PLAYER", account_status: "ACTIVE" }));
+  let roles = ["PLAYER", "ADMIN"];
+  t.mock.method(SupabaseRepo, "getUserRoles", async () => roles);
+  const google = [{ method: "oauth", timestamp: 1 }], password = [{ method: "password", timestamp: 1 }];
+  const send = async (value: string) => {
+    const seen = { status: 200, body: {} as any, passed: false };
+    const res = { status: (code: number) => ((seen.status = code), res), json: (body: any) => void (seen.body = body) };
+    await authenticateSupabaseUser({ headers: { authorization: `Bearer ${value}` } }, res, () => void (seen.passed = true));
+    return seen;
+  };
+  for (const amr of [google, [{ method: "otp", timestamp: 1 }], [...password, ...google], [], undefined, "password-ish"]) {
+    // The socket server uses verifyAuthToken, so it refuses the same sessions.
+    assert.equal(await verifyAuthToken(token(amr)), null, JSON.stringify(amr));
+    const refused = await send(token(amr));
+    assert.deepEqual([refused.status, refused.body.code, refused.passed], [403, "ADMIN_PASSWORD_LOGIN", false]);
+  }
+  assert.deepEqual((await verifyAuthToken(token(password))).roles, ["PLAYER", "ADMIN"]);
+  assert.equal((await send(token(password))).passed, true);
+  roles = ["PLAYER"];
+  assert.deepEqual((await verifyAuthToken(token(google))).roles, ["PLAYER"]);
+});
+
 test("password rule rejects missing character classes and accepts a strong eight-character password", () => {
   for (const value of [
     "",

@@ -36,19 +36,31 @@ test('the website says what is true: Lahore, pay at the venue, demo listings', (
 test('the Privacy Policy is public, linked and covers what the app does', () => {
   const { showsFooter } = load('utils/footer.ts');
   assert.equal(showsFooter(['privacy'], true), false, 'a signed-out visitor must not be sent to login');
-  assert.match(read('app/privacy.tsx'), /components\/ui\/PrivacyScene"/);
+  assert.match(read('app/privacy.tsx'), /components\/ui\/PolicyScene"/);
   assert.match(read('components/ui/WelcomeScene.web.tsx'), /<PageLink to="\/privacy">Privacy Policy</);
-  assert.match(read('app/(auth)/create-account.tsx'), /<\/Pressable>[\s\S]*<Link\s+href="\/privacy"\s+target="_blank"(?![^>]*asChild)/);
+  assert.match(read('components/ui/WelcomeScene.web.tsx'), /<PageLink to="\/terms">Terms</);
+  const signUp = read('app/(auth)/create-account.tsx');
+  assert.match(signUp, /<\/Pressable>[\s\S]*"\/terms"[\s\S]*"\/privacy"[\s\S]*<Link [^>]*target="_blank"(?![^>]*asChild)/);
+  assert.match(signUp, /I agree to the Terms and have read the Privacy Policy\./);
+  assert.doesNotMatch(signUp, /Code of Conduct|Rules of Play|Community Terms|Terms of Service/i);
   const policy = load('components/landing/policy.ts');
+  assert.equal(showsFooter(['terms'], true), false);
   assert.equal(policy.POLICY_EMAIL, 'cobybrand001@gmail.com');
-  assert.match(policy.POLICY_INTRO, /student project that covers Lahore/);
-  const text = JSON.stringify(policy.POLICY);
+  assert.match(policy.PRIVACY.intro, /student project that covers Lahore/);
+  const text = JSON.stringify(policy.PRIVACY.sections);
   for (const word of ['Account details', 'Phone number', 'Area', 'Photos', 'matches', 'Bookings', 'Chats', 'Support queries', 'Google sign-in', 'profile picture',
     'Gemini', 'Groq', 'Supabase', 'Render', 'Vercel', 'OpenStreetMap', 'Open-Meteo', 'wttr.in', 'Who can see what', 'How long we keep it', 'How to ask for deletion'])
     assert.ok(text.includes(word), word);
   // The Android page and the website show the same words.
-  for (const file of ['PrivacyScene.tsx', 'PrivacyScene.web.tsx']) assert.match(read(`components/ui/${file}`), /landing\/policy"/);
-  assert.doesNotMatch(read('components/ui/PrivacyScene.tsx'), /WebLinks|landing\.css/);
+  for (const file of ['PolicyScene.tsx', 'PolicyScene.web.tsx']) assert.match(read(`components/ui/${file}`), /landing\/policy"/);
+  assert.doesNotMatch(read('components/ui/PolicyScene.tsx'), /WebLinks|landing\.css/);
+});
+
+test('the Terms are short, honest and need no login', () => {
+  const terms = read('components/landing/terms.ts');
+  assert.match(read('app/terms.tsx'), /doc=\{TERMS\}/);
+  for (const words of [/student project that covers Lahore/, /You pay at the venue/, /not medical advice/, /suspend an account/, /can't promise/]) assert.match(terms, words);
+  assert.ok(terms.split(/\s+/).length < 600);
 });
 
 test('every picture exists and stays small', () => {

@@ -131,3 +131,14 @@ test('concurrent loads deduplicate and cold restart restores offline cached mess
   assert.equal(f.thread().draft, 'next question');
   assert.equal(f.thread().error, 'offline');
 });
+
+test('a chat still being saved when the person logs out is not written back to the device', async () => {
+  const f = setup();
+  await f.history.load('alice', 'coach', 'cricket');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.history.setDraft('alice', 'coach', 'cricket', 'private question');
+  f.history.clearMemory();
+  f.cache.clear(); // What logging out does to the device.
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(f.cache.size, 0);
+});

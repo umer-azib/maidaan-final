@@ -8,6 +8,21 @@ export interface AuthenticatedContext {
   email: string;
   role?: Role;
   roles?: Role[];
+  /** Made by the test data commands. Its stored pictures are never deleted. */
+  isTestAccount?: boolean;
+}
+
+const ADMIN_PASSWORD_ONLY = 'Admins sign in with email and password only.';
+
+/** How the person signed in, from a token Supabase has already verified. */
+function signedInWithPassword(token: string): boolean {
+  try {
+    const { amr } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    const methods = (amr as (string | { method: string })[]).map((item) => (typeof item === 'string' ? item : item.method));
+    return methods.includes('password') && !methods.includes('oauth');
+  } catch {
+    return false;
+  }
 }
 
 declare global {
@@ -23,6 +38,12 @@ declare global {
  * Returns verified authenticated context or null if invalid.
  */
 export async function verifyAuthToken(token: string): Promise<AuthenticatedContext | null> {
+  const result = await checkAuthToken(token);
+  return result && 'userId' in result ? result : null;
+}
+
+/** Like verifyAuthToken, but says why when an admin account used Google or an email link. */
+async function checkAuthToken(token: string): Promise<AuthenticatedContext | { refused: string } | null> {
   if (!token || !token.trim()) {
     return null;
   }
@@ -30,6 +51,8 @@ export async function verifyAuthToken(token: string): Promise<AuthenticatedConte
   try {
     let verifiedUserId: string | null = null;
     let verifiedEmail: string | null = null;
+    let byPassword = true;
+    let isTestAccount = false;
 
     if (token.startsWith('test_token:') || token.startsWith('test_token_')) {
       if (!allowsSyntheticAuth()) {
@@ -85,6 +108,8 @@ export async function verifyAuthToken(token: string): Promise<AuthenticatedConte
 
       verifiedUserId = data.user.id;
       verifiedEmail = data.user.email || '';
+      byPassword = signedInWithPassword(token);
+      isTestAccount = Boolean(data.user.app_metadata?.maidaan_test_data);
     } else {
       return null;
     }
@@ -99,12 +124,14 @@ export async function verifyAuthToken(token: string): Promise<AuthenticatedConte
       SupabaseRepo.getProfile(verifiedUserId),
     ]);
     if (profile?.account_status === 'SUSPENDED') return null;
+    if (roles.includes('ADMIN') && !byPassword) return { refused: ADMIN_PASSWORD_ONLY };
 
     return {
       userId: verifiedUserId,
       email: verifiedEmail || (profile ? profile.email : ''),
       role: profile ? profile.role : (roles[0] || undefined),
       roles,
+      ...(isTestAccount ? { isTestAccount } : {}),
     };
   } catch (error) {
     const errorName = error instanceof Error ? error.name : 'UnknownError';
@@ -143,11 +170,16 @@ export const authenticateSupabaseUser = async (
     return;
   }
 
-  const authCtx = await verifyAuthToken(token);
+  const authCtx = await checkAuthToken(token);
   if (!authCtx) {
     res.status(401).json({
       error: 'Invalid or expired session token.',
     });
+    return;
+  }
+
+  if ('refused' in authCtx) {
+    res.status(403).json({ error: authCtx.refused, code: 'ADMIN_PASSWORD_LOGIN' });
     return;
   }
 

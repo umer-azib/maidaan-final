@@ -67,9 +67,13 @@ async function lateCallback(before: typeof lastCallback) {
   return lastCallback === before ? null : lastCallback;
 }
 
+let resettingPassword = false;
 let lastCallback: { url: string; promise: Promise<{ type?: string; access_token?: string } | null> } | null = null;
 
 export const authService = {
+  /** A password reset link opened a session that is only for choosing a new password. */
+  isResettingPassword: () => resettingPassword,
+
   async register(params: RegisterParams): Promise<RegisterResult> {
     requireConfiguration();
     if (params.role === 'ADMIN') throw new Error('Administrator accounts cannot be created via public registration.');
@@ -162,6 +166,7 @@ export const authService = {
     const recovery = new URL(Linking.createURL('reset-password'));
     const isRecovery = parsed.protocol === recovery.protocol && parsed.host === recovery.host && parsed.pathname === recovery.pathname;
     if (!allowed && !isRecovery) return null;
+    resettingPassword = parsed.href.includes('reset-password');
     const params = new URLSearchParams(parsed.search);
     const hash = new URLSearchParams(parsed.hash.slice(1));
     hash.forEach((value, key) => params.set(key, value));
@@ -230,8 +235,9 @@ export const authService = {
         res = await api.get<MeResult>('/api/profile/me');
       }
       if (!res.data?.user || res.error) {
-        const error = new Error(res.error || 'Unable to load your account.') as Error & { status: number };
+        const error = new Error(res.error || 'Unable to load your account.') as Error & { status: number; code?: string };
         error.status = res.status;
+        error.code = res.code;
         throw error;
       }
       return res.data;

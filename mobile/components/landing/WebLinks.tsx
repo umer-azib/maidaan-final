@@ -2,7 +2,7 @@
 import React from "react";
 import { router } from "expo-router";
 
-type Page = "/" | "/welcome" | "/login" | "/create-account" | "/support" | "/privacy";
+type Page = "/" | "/welcome" | "/login" | "/create-account" | "/support" | "/privacy" | "/terms";
 
 /** A real link that opens the page without loading the site again. */
 export function PageLink({ to, ...props }: { to: Page } & React.ComponentProps<"a">) {

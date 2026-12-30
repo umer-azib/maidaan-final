@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import {
+  RoleRevokedError,
   SupabaseRepo,
   Sport,
   SkillLevel,
@@ -7,6 +8,8 @@ import {
 } from "../models/supabaseRepo.js";
 import { serviceLocation, placeIds } from "../config/locations.js";
 import { supabaseAdmin } from "../lib/supabase.js";
+import { allowsMemoryStores } from "../config/runtime.js";
+import { removeOldProfilePhotos } from "../services/profilePhotos.js";
 import { refreshInbox } from "../services/inbox.js";
 import { parseSportSkills } from "../utils/sportSkills.js";
 
@@ -18,8 +21,12 @@ const VALID_SKILL_LEVELS: SkillLevel[] = [
 ];
 const ALLOWED_PUBLIC_ROLES: Role[] = ["PLAYER", "TEAM_CAPTAIN", "HUB_OWNER"];
 
-const CAPTAIN_REVOKED =
-  "Your captain access was removed. Please contact support.";
+/** A role an admin removed is refused with a clear answer. */
+function refusedRole(error: unknown, res: Response): boolean {
+  if (!(error instanceof RoleRevokedError)) return false;
+  res.status(403).json({ error: error.message });
+  return true;
+}
 
 export const ProfileController = {
   /**
@@ -30,17 +37,13 @@ export const ProfileController = {
   async becomeCaptain(req: Request, res: Response): Promise<void> {
     try {
       const userId = req.auth!.userId;
-      const [account, player, existing, roles, revoked] = await Promise.all([
+      await SupabaseRepo.assertRoleNotRevoked(userId, "TEAM_CAPTAIN");
+      const [account, player, existing, roles] = await Promise.all([
         SupabaseRepo.getProfile(userId),
         SupabaseRepo.getPlayerProfile(userId),
         SupabaseRepo.getCaptainProfile(userId),
         SupabaseRepo.getUserRoles(userId),
-        SupabaseRepo.isRoleRevoked(userId, "TEAM_CAPTAIN"),
       ]);
-      if (revoked) {
-        res.status(403).json({ error: CAPTAIN_REVOKED });
-        return;
-      }
       if (!account || !player) {
         res.status(409).json({ error: "Finish your player profile first." });
         return;
@@ -80,6 +83,7 @@ export const ProfileController = {
         },
       });
     } catch (error) {
+      if (refusedRole(error, res)) return;
       console.error("[ProfileController.becomeCaptain] Error:", error);
       res.status(500).json({ error: "Failed to add captain access." });
     }
@@ -156,6 +160,7 @@ export const ProfileController = {
         roles,
       });
     } catch (error) {
+      if (refusedRole(error, res)) return;
       console.error("[ProfileController.initProfile] Error:", error);
       res.status(500).json({ error: "Failed to initialize user profile." });
     }
@@ -366,6 +371,7 @@ export const ProfileController = {
       // The chosen area wins. Without one, the address is used.
       const place = area ? { areaId: area.id, subAreaId: subArea?.id ?? null } : placeIds(primaryLocation);
 
+      const previousPhoto = (await SupabaseRepo.getPlayerProfile(userId))?.avatar_url || "";
       // 4. Update preferences without overwriting server-maintained statistics.
       const record = await SupabaseRepo.upsertPlayerProfile({
         userId,
@@ -379,6 +385,12 @@ export const ProfileController = {
         subAreaId: place.subAreaId || "",
         avatarUrl,
       });
+
+      // The new photo is saved, so a problem with the old file must not fail the request.
+      if (req.body.avatarUrl !== undefined && previousPhoto !== avatarUrl && !req.auth.isTestAccount && !allowsMemoryStores())
+        await removeOldProfilePhotos(userId, avatarUrl).catch((error) =>
+          console.error("[ProfileController] Old profile photo not deleted:", error.message),
+        );
 
       // 5. Mark onboarding complete in public.profiles
       const updatedProfile = await SupabaseRepo.setOnboardingCompleted(
@@ -472,11 +484,6 @@ export const ProfileController = {
           ? primaryLocation.trim()
           : "Lahore";
 
-      if (await SupabaseRepo.isRoleRevoked(userId, "TEAM_CAPTAIN")) {
-        res.status(403).json({ error: CAPTAIN_REVOKED });
-        return;
-      }
-
       // 5. Save captain profile
       const record = await SupabaseRepo.upsertCaptainProfile({
         userId,
@@ -512,6 +519,7 @@ export const ProfileController = {
           : undefined,
       });
     } catch (error) {
+      if (refusedRole(error, res)) return;
       console.error("[ProfileController.updateCaptainProfile] Error:", error);
       res.status(500).json({ error: "Failed to save captain profile." });
     }
@@ -647,6 +655,7 @@ export const ProfileController = {
           : undefined,
       });
     } catch (error) {
+      if (refusedRole(error, res)) return;
       console.error("[ProfileController.updateHubOwnerProfile] Error:", error);
       res.status(500).json({ error: "Failed to save hub owner profile." });
     }

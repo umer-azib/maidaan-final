@@ -77,7 +77,9 @@ export function createAssistantHistoryStore(deps: HistoryDependencies) {
     const thread = read(key), trimmed = thread.messages.slice(-100);
     const cached = JSON.stringify({conversationId: thread.conversationId, messages: trimmed,
       nextBefore: thread.messages.length > 100 ? trimmed[0]?.id : thread.nextBefore, draft: thread.draft});
-    const write = (writes.get(key) || Promise.resolve()).then(() => deps.storage.setItem(cacheKey(key), cached)).catch(() => {
+    // A write still waiting when the person logs out must not put the chat back on the device.
+    const savedFor = generation;
+    const write = (writes.get(key) || Promise.resolve()).then(() => savedFor === generation ? deps.storage.setItem(cacheKey(key), cached) : undefined).catch(() => {
       // Account history remains authoritative if device storage is unavailable.
     });
     writes.set(key, write);

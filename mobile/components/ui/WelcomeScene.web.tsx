@@ -225,6 +225,7 @@ export default function WelcomeScene() {
             <PageLink to="/create-account">Get started</PageLink>
             <PageLink to="/support">Contact support</PageLink>
             <PageLink to="/privacy">Privacy Policy</PageLink>
+            <PageLink to="/terms">Terms</PageLink>
           </nav>
           <p>To contact support, log in and open Help from the menu.</p>
           <p><a href={PROJECT_URL} target="_blank" rel="noreferrer">Based on the original project by Zaeem Afzal</a></p>
