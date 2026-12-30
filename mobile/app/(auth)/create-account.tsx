@@ -11,7 +11,7 @@ import {
 
 import { Link, router } from "expo-router";
 import { Ionicons } from "../../components/theme/Icons";
-import { completeSignIn } from "../../services/completeSignIn";
+import { completeSignIn, returnToLogin } from "../../services/completeSignIn";
 import { authService } from "../../services/authService";
 import { FormInput } from "../../components/ui/FormInput";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
@@ -114,9 +114,7 @@ export default function CreateAccountScreen() {
       const result = await authService.signInWithGoogle();
       if (result.success) router.replace(await completeSignIn());
     } catch (err) {
-      setErrors({
-        general: err instanceof Error ? err.message : "Google sign-in failed.",
-      });
+      returnToLogin(err);
     } finally {
       setIsSubmitting(false);
     }

@@ -142,3 +142,9 @@ All test files pass.
 - [x] Public page at `/privacy`, linked in the website footer and on the sign-up page. The Android app shows the same words. Words: `mobile/components/landing/policy.ts`
 - [ ] Update the policy and its date whenever the app collects, sends or shows something new
 - [ ] Deletion requests are done by hand: bookings first (they block deleting an account), then the pictures in storage, then the account in Supabase
+
+## Google sign-in (2026-12-30)
+- [x] Google is on in Supabase, and Supabase accepts the website's `/auth/callback` and `maidaan://auth/callback`
+- [x] New Google accounts choose a role first. Captain-only and venue-only accounts open where they are set up. A cancelled or failed sign-in returns to login with a message
+- [ ] By hand: a real Google login on the website and in a new APK, and one with the email of an existing account
+- [ ] Add `http://localhost:8081/auth/callback` and `http://localhost:8081/reset-password` to Supabase's redirect URLs to use them locally

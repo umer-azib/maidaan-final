@@ -175,10 +175,10 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
         if (storedMode && roles.includes(storedMode as Role)) {
           resolvedMode = storedMode as AppMode;
         } else {
-          resolvedMode = defaultMode(roles, meData.user.role);
+          resolvedMode = defaultMode(roles, meData.user.role, onboarding);
         }
       } catch {
-        resolvedMode = defaultMode(roles, meData.user.role);
+        resolvedMode = defaultMode(roles, meData.user.role, onboarding);
       }
 
       // Check whether the active mode's onboarding is complete

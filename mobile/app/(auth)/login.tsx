@@ -17,7 +17,8 @@ import { FormInput } from "../../components/ui/FormInput";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
 import { IMAGES } from "../../constants/images";
-import { completeSignIn } from "../../services/completeSignIn";
+import { completeSignIn, returnToLogin } from "../../services/completeSignIn";
+import { useSignInNotice } from "../../store/useSignInNotice";
 import {VerificationResend} from '../../components/ui/VerificationResend';
 
 export default function LoginScreen() {
@@ -31,6 +32,8 @@ export default function LoginScreen() {
     general?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const notice = useSignInNotice((state) => state.message);
+  const generalError = errors.general ?? notice;
 
   const validate = (): boolean => {
     const nextErrors: typeof errors = {};
@@ -60,6 +63,7 @@ export default function LoginScreen() {
 
     setIsSubmitting(true);
     setErrors({});
+    useSignInNotice.setState({ message: null });
 
     try {
       await authService.login({ email, password });
@@ -75,11 +79,12 @@ export default function LoginScreen() {
     if (isSubmitting) return;
     setIsSubmitting(true);
     setErrors({});
+    useSignInNotice.setState({ message: null });
     try {
       const result = await authService.signInWithGoogle();
       if (result.success) router.replace(await completeSignIn());
-    } catch (err: any) {
-      setErrors({ general: err?.message || "Google sign in failed." });
+    } catch (err) {
+      returnToLogin(err);
     } finally {
       setIsSubmitting(false);
     }
@@ -160,14 +165,14 @@ export default function LoginScreen() {
 
           {/* Form Content */}
           <View className="px-5 pt-5 pb-6">
-            {errors.general && (
+            {generalError && (
               <View className="mb-4 p-3.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30">
                 <Text className="text-[#EF4444] text-xs font-medium text-center">
-                  {errors.general}
+                  {generalError}
                 </Text>
               </View>
             )}
-            {errors.general && /confirm|verify your email/i.test(errors.general) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? <VerificationResend email={email} /> : null}
+            {generalError && /confirm|verify your email/i.test(generalError) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? <VerificationResend email={email} /> : null}
 
             <View className="gap-4">
               <FormInput

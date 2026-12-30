@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { ThemedScreen } from "../components/ui/ThemedScreen";
 import { Platform, View, Text, Pressable, SafeAreaView, ActivityIndicator } from "../components/theme/Primitives";
 import { router } from "expo-router";
+import { setupRoute } from "../services/completeSignIn";
 import { useAuthStore } from "../store/useAuthStore";
 
 // Every website visit starts here, so the web skips the 1.8 MB background picture for this short wait.
@@ -37,20 +38,7 @@ export default function Index() {
 
     if (authStatus === "ONBOARDING_REQUIRED") {
       hasNavigated.current = true;
-      switch (activeMode) {
-        case "PLAYER":
-          router.replace("/onboarding/player-setup");
-          break;
-        case "TEAM_CAPTAIN":
-          router.replace("/onboarding/captain-setup");
-          break;
-        case "HUB_OWNER":
-          router.replace("/onboarding/hub-setup");
-          break;
-        default:
-          router.replace("/onboarding/player-setup");
-          break;
-      }
+      void setupRoute().then((route) => router.replace(route));
       return;
     }
 

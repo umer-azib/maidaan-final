@@ -58,6 +58,15 @@ export function getAuthRedirectUrl(path = 'auth/callback'): string {
 }
 
 let profileRequest: Promise<MeResult> | null = null;
+const CANCELLED = 'Google sign-in was cancelled. Try again, or use your email and password.';
+const NOT_FINISHED = 'Sign-in could not be finished. Please sign in again.';
+
+/** Android can report a closed browser just before the link back to the app arrives, so give the link a moment. */
+async function lateCallback(before: typeof lastCallback) {
+  for (let waited = 0; waited < 1500 && lastCallback === before; waited += 100) await new Promise((done) => setTimeout(done, 100));
+  return lastCallback === before ? null : lastCallback;
+}
+
 let lastCallback: { url: string; promise: Promise<{ type?: string; access_token?: string } | null> } | null = null;
 
 export const authService = {
@@ -128,10 +137,10 @@ export const authService = {
       window.location.assign(data.url);
       return { success: false }; // Full-page redirect; the callback completes authentication.
     }
+    const before = lastCallback;
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-    if (result.type !== 'success') return { success: false }; // User dismissed or cancelled.
-    const callback = await this.handleAuthCallbackUrl(result.url);
-    if (!callback?.access_token) throw new Error('Google sign-in did not return a valid session.');
+    const callback = result.type === 'success' ? await this.handleAuthCallbackUrl(result.url) : await (await lateCallback(before))?.promise;
+    if (!callback?.access_token) throw new Error(result.type === 'success' ? NOT_FINISHED : CANCELLED);
     return { success: true };
   },
 
@@ -157,13 +166,16 @@ export const authService = {
     const hash = new URLSearchParams(parsed.hash.slice(1));
     hash.forEach((value, key) => params.set(key, value));
     if (params.has('error') || params.has('error_code')) {
+      // An expired email link is also "access_denied", but with an error code.
+      if (params.get('error') === 'access_denied' && !params.has('error_code')) throw new Error(CANCELLED);
+      if (params.get('error') === 'server_error') throw new Error(NOT_FINISHED);
       throw new Error(params.get('error_description') || 'Sign-in was cancelled or the link expired. Please try again.');
     }
     const type = params.get('type') || (isRecovery ? 'recovery' : undefined);
     const code = params.get('code');
     if (code) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error || !data.session) throw new Error(error?.message || 'The sign-in link expired. Please try again.');
+      if (error || !data.session) throw new Error(NOT_FINISHED);
       await AuthStorage.setToken(data.session.access_token);
       return { type, access_token: data.session.access_token };
     }

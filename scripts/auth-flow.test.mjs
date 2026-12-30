@@ -14,7 +14,7 @@ const me = { user: { id: user.id, name: 'Test Athlete', roles: ['PLAYER'] }, rol
 const policy = {};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../mobile/utils/passwordPolicy.ts', import.meta.url),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:policy});
 
-function runtime({ platform = 'web', expoGo = false, configured = true, auth = {}, get, post, browserResult } = {}) {
+function runtime({ platform = 'web', expoGo = false, configured = true, auth = {}, get, post, browserResult, onBrowser } = {}) {
   const calls = { tokens: [], redirects: [], browser: [], init: [], signup: [], oauth: [], exchanges: [] };
   const authMock = {
     signUp: async (input) => { calls.signup.push(input); return { data: { user, session: null }, error: null }; },
@@ -28,11 +28,11 @@ function runtime({ platform = 'web', expoGo = false, configured = true, auth = {
   };
   const exports = {};
   vm.runInNewContext(code, {
-    exports, URL, URLSearchParams,
+    exports, URL, URLSearchParams, setTimeout,
     window: { location: { origin: 'http://localhost:8081', assign: (url) => calls.redirects.push(url) } },
     require(name) {
       if (name === 'expo-linking') return { createURL: (path) => 'maidaan://' + path };
-      if (name === 'expo-web-browser') return { openAuthSessionAsync: async (...args) => { calls.browser.push(args); return browserResult || { type: 'success', url: 'maidaan://auth/callback?code=valid' }; } };
+      if (name === 'expo-web-browser') return { openAuthSessionAsync: async (...args) => { calls.browser.push(args); onBrowser?.(exports.authService); return browserResult || { type: 'success', url: 'maidaan://auth/callback?code=valid' }; } };
       if (name === 'expo-constants') return { __esModule: true, default: { executionEnvironment: expoGo ? 'go' : 'standalone' }, ExecutionEnvironment: { StoreClient: 'go' } };
       if (name === 'react-native') return { Platform: { OS: platform } };
       if (name === './api') return { api: {
@@ -128,10 +128,17 @@ test('Expo Go explains its OAuth limitation without opening a broken redirect', 
   assert.equal(calls.oauth.length, 0);
 });
 
-test('native browser cancellation does not create a session', async () => {
+test('native browser cancellation says so and does not create a session', async () => {
   const { service, calls } = runtime({ platform: 'android', browserResult: { type: 'cancel' } });
-  assert.equal((await service.signInWithGoogle()).success, false);
+  await assert.rejects(service.signInWithGoogle(), /Google sign-in was cancelled/);
   assert.equal(calls.tokens.length, 0);
+});
+
+test('a closed browser is not a cancellation when the link back arrives just after it', async () => {
+  const { service, calls } = runtime({ platform: 'android', browserResult: { type: 'dismiss' },
+    onBrowser: (auth) => setTimeout(() => void auth.handleAuthCallbackUrl('maidaan://auth/callback?code=late'), 300) });
+  assert.equal((await service.signInWithGoogle()).success, true);
+  assert.deepEqual(calls.exchanges, ['late']);
 });
 
 test('native success exchanges the code once even when the route also receives it', async () => {
@@ -145,7 +152,9 @@ test('native success exchanges the code once even when the route also receives i
 test('callbacks reject provider errors and foreign origins without exchanging tokens', async () => {
   const { service, calls } = runtime();
   assert.equal(await service.handleAuthCallbackUrl('https://other.example/auth/callback?code=stolen'), null);
-  await assert.rejects(service.handleAuthCallbackUrl('http://localhost:8081/auth/callback?error=access_denied&error_description=User+cancelled'), /User cancelled/);
+  await assert.rejects(service.handleAuthCallbackUrl('http://localhost:8081/auth/callback?error=access_denied&error_description=The+user+denied'), /Google sign-in was cancelled/);
+  await assert.rejects(service.handleAuthCallbackUrl('http://localhost:8081/auth/callback?error=server_error&error_description=Unable+to+exchange+external+code'), /could not be finished/);
+  await assert.rejects(service.handleAuthCallbackUrl('http://localhost:8081/auth/callback?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'), /Email link is invalid/);
   assert.equal(calls.exchanges.length, 0);
 });
 
@@ -165,11 +174,15 @@ test('logout clears cached local tokens even if Supabase reports an error', asyn
 const finishCode = ts.transpileModule(fs.readFileSync(new URL('../mobile/services/completeSignIn.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function finishRuntime(state, loaded = true) {
+function finishRuntime(state, loaded = true, provider = 'email', used = {}) {
   const exports = {};
-  vm.runInNewContext(finishCode, { exports, require: () => ({ useAuthStore: {
-    getState: () => ({ ...state, loadProfile: async () => loaded }),
-  } }) });
+  vm.runInNewContext(finishCode, { exports, Error, require: () => ({
+    useAuthStore: { getState: () => ({ ...state, loadProfile: async () => loaded }) },
+    useSignInNotice: { setState: ({ message }) => { used.message = message; } },
+    router: { replace: (route) => { used.route = route; } },
+    supabase: { auth: { getSession: async () => ({ data: { session: { user: { app_metadata: { provider } } } } }) } },
+  }) });
+  used.returnToLogin = exports.returnToLogin;
   return exports.completeSignIn;
 }
 test('routing uses loaded onboarding and the current account mode', async () => {
@@ -178,6 +191,22 @@ test('routing uses loaded onboarding and the current account mode', async () => 
   assert.equal(await finishRuntime({ currentUser: me.user, activeMode: 'ADMIN', authStatus: 'READY' })(), '/admin/dashboard');
   assert.equal(await finishRuntime({ currentUser: me.user, activeMode: 'PLAYER', authStatus: 'READY' })(), '/(tabs)/discover');
   assert.equal(await finishRuntime({ currentUser: me.user, activeMode: 'HUB_OWNER', authStatus: 'READY' })(), '/hub/dashboard');
+});
+test('a new Google account picks a role first; an existing account that added Google does not', async () => {
+  const fresh = { currentUser: me.user, activeMode: 'PLAYER', authStatus: 'ONBOARDING_REQUIRED' };
+  assert.equal(await finishRuntime(fresh, true, 'google')(), '/(auth)/role-selection');
+  assert.equal(await finishRuntime(fresh, true, 'email')(), '/onboarding/player-setup');
+  assert.equal(await finishRuntime({ ...fresh, playerProfile: { phone: '' } }, true, 'google')(), '/onboarding/player-setup');
+  assert.equal(await finishRuntime({ ...fresh, authStatus: 'READY' }, true, 'google')(), '/(tabs)/discover');
+});
+test('a cancelled or failed sign-in returns to login with its message', () => {
+  const used = {};
+  finishRuntime({}, true, 'google', used);
+  used.returnToLogin(new Error('Google sign-in was cancelled.'));
+  assert.deepEqual([used.route, used.message], ['/(auth)/login', 'Google sign-in was cancelled.']);
+  const read = (path) => fs.readFileSync(new URL('../mobile/app/' + path, import.meta.url), 'utf8');
+  for (const page of ['(auth)/login.tsx', '(auth)/create-account.tsx']) assert.match(read(page), /signInWithGoogle\(\)[\s\S]{0,150}returnToLogin\(err\)/);
+  assert.match(read('auth/callback.tsx'), /if \(active\) returnToLogin\(err\)/);
 });
 test('failed profile loading never routes into onboarding or the signed-in app', async () => {
   await assert.rejects(finishRuntime({ currentUser: null, authStatus: 'ERROR', errorMessage: 'Backend unavailable' }, false), /Backend unavailable/);

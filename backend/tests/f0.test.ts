@@ -4,6 +4,7 @@ import http from "node:http";
 import { io as connectSocket } from "socket.io-client";
 import {
   isActiveCapability,
+  defaultMode,
   resolveActiveMode,
 } from "../../mobile/utils/capabilities";
 import { resolveBackendUrl } from "../../mobile/utils/backendUrl";
@@ -61,6 +62,14 @@ test("Captain access requires a granted capability and matching active mode", ()
   );
   assert.equal(resolveActiveMode(["PLAYER"], "TEAM_CAPTAIN"), "PLAYER");
   assert.equal(resolveActiveMode(["PLAYER"], "ADMIN"), "PLAYER");
+  // An account opens where it is set up, and in its main role when that is ready.
+  const done = (player: boolean, captain: boolean, hubOwner: boolean) => ({ player, captain, hubOwner });
+  assert.equal(defaultMode(["PLAYER", "TEAM_CAPTAIN"], "PLAYER", done(false, true, false)), "TEAM_CAPTAIN");
+  assert.equal(defaultMode(["PLAYER", "HUB_OWNER"], "PLAYER", done(false, false, true)), "HUB_OWNER");
+  assert.equal(defaultMode(["PLAYER", "TEAM_CAPTAIN"], "PLAYER", done(true, true, false)), "PLAYER");
+  assert.equal(defaultMode(["PLAYER"], "PLAYER", done(false, true, false)), "PLAYER");
+  assert.equal(defaultMode(["PLAYER"], "PLAYER", done(false, false, false)), "PLAYER");
+  assert.equal(defaultMode(["PLAYER", "ADMIN"], "ADMIN", done(false, false, false)), "ADMIN");
 
   // Existing Hub Owner and Admin capability behavior remains unchanged.
   assert.equal(
