@@ -1,7 +1,21 @@
 import { Request, Response } from 'express';
 import { SupabaseRepo } from '../models/supabaseRepo.js';
+import { getInbox, refreshInbox } from '../services/inbox.js';
 
 export const NotificationController = {
+  /**
+   * GET /api/notifications/inbox
+   * Unread numbers for the bell, the Chat tab and each chat, plus the newest unread items.
+   */
+  async getInbox(req: Request, res: Response): Promise<void> {
+    try {
+      res.json(await getInbox(req.auth!.userId));
+    } catch (err: any) {
+      console.error('[NotificationController.getInbox] Internal error:', err?.message);
+      res.status(500).json({ error: 'Internal server error while loading unread counts.' });
+    }
+  },
+
   /**
    * GET /api/notifications
    * Retrieve all in-app notifications for authenticated user, sorted by created_at DESC.
@@ -58,6 +72,7 @@ export const NotificationController = {
         return;
       }
 
+      refreshInbox([userId]);
       res.json({
         success: true,
         notification: result.notification,
@@ -82,6 +97,7 @@ export const NotificationController = {
       const userId = req.auth.userId;
       const result = await SupabaseRepo.markAllNotificationsAsRead(userId);
 
+      refreshInbox([userId]);
       res.json({
         success: true,
         updatedCount: result.updatedCount,

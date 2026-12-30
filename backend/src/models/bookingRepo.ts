@@ -16,7 +16,8 @@ export interface Booking {
   starts_at: string;
   ends_at: string;
   status: "PAYMENT_PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED";
-  provider: "safepay" | "jazzcash";
+  /** "venue" means pay at the venue, with nothing to pay online. */
+  provider: "safepay" | "jazzcash" | "venue";
   payment_reference: string | null;
   payment_choice: "FULL" | "ADVANCE";
   currency: "PKR";

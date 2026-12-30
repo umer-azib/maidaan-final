@@ -10,7 +10,7 @@ import {
   styles,
 } from "../../components/venues/VenueUI";
 import { bookingService } from "../../services/bookingService";
-import { Booking, pkr, pakistanDate } from "../../types/booking";
+import { Booking, isPaidAtVenue, isUpcoming, pkr, pakistanDate } from "../../types/booking";
 import { FormInput } from "../../components/ui/FormInput";
 import { useAuthStore } from "../../store/useAuthStore";
 export default function Bookings() {
@@ -100,7 +100,7 @@ export default function Bookings() {
       <Text style={styles.text}>
         {mode === "refunds"
           ? "Process each eligible refund in the original gateway dashboard. Record its completed transaction reference below. This action records a completed refund; it does not transfer funds."
-          : "Open a reservation to see its saved payment and cancellation terms. Showing the latest 100 bookings."}
+          : "Open a booking to see its details or cancel it. Showing the latest 100 bookings."}
       </Text>
       <Action
         title="Refresh bookings"
@@ -112,17 +112,26 @@ export default function Bookings() {
         <Busy />
       ) : !error ? (
         rows.length ? (
-          rows.map((b) => (
+          (mode === "refunds"
+            ? rows
+            : [
+                ...rows.filter(isUpcoming).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+                ...rows.filter((b) => !isUpcoming(b)),
+              ]
+          ).map((b) => (
             <Card key={b.id}>
+              {mode === "refunds" ? null : (
+                <Text style={styles.label}>{isUpcoming(b) ? "Upcoming" : "Past or cancelled"}</Text>
+              )}
               <Text style={styles.heading}>
                 {b.venue_name} · {b.space_name}
               </Text>
               <Text style={styles.text}>{pakistanDate(b.starts_at)}</Text>
               <Text style={styles.text}>
-                {b.status.replace(/_/g, " ")} · {b.provider} sandbox
+                {b.status.replace(/_/g, " ")} · {isPaidAtVenue(b) ? "Pay at venue" : `${b.provider} sandbox`}
               </Text>
               <Text style={styles.text}>
-                Paid upfront: {pkr(b.paid_minor)}
+                {isPaidAtVenue(b) ? `Price: ${pkr(b.total_minor)}` : `Paid upfront: ${pkr(b.paid_minor)}`}
                 {mode === "refunds"
                   ? ` · Refund due: ${pkr(b.refund_due_minor - b.refunded_minor)}`
                   : ""}

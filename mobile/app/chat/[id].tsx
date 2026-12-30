@@ -21,6 +21,7 @@ import {
   OptimisticChatMessage,
 } from "../../components/chat/MessageBubble";
 import { ChatComposer } from "../../components/chat/ChatComposer";
+import { useInboxStore } from "../../store/useInboxStore";
 import { ChatEmptyState } from "../../components/chat/ChatEmptyState";
 
 export default function ChatRoomScreen() {
@@ -79,7 +80,14 @@ export default function ChatRoomScreen() {
         );
       }
 
-      setMessages(fetchedMessages.map((m) => ({ ...m, status: "SENT" })));
+      // Keep a message that arrived live while the history was loading.
+      setMessages((prev) => {
+        const loaded = new Set(fetchedMessages.map((m) => m.id));
+        return [
+          ...fetchedMessages.map((m) => ({ ...m, status: "SENT" as const })),
+          ...prev.filter((m) => m.roomId === roomId && !loaded.has(m.id) && m.status === "SENT"),
+        ];
+      });
     } catch (err: any) {
       console.warn("[ChatRoom] Failed to load messages for room:", roomId, err);
       if (err?.status === 403) {
@@ -108,6 +116,7 @@ export default function ChatRoomScreen() {
       });
 
       if (roomId) {
+        useInboxStore.getState().openRoom(roomId);
         socketService.joinRoom(roomId);
       }
 
@@ -176,6 +185,7 @@ export default function ChatRoomScreen() {
         unsubscribeTyping();
         unsubscribeError();
         if (roomId) {
+          useInboxStore.getState().closeRoom(roomId);
           socketService.stopTyping(roomId);
           socketService.leaveRoom(roomId);
         }

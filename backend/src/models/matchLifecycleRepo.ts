@@ -68,8 +68,9 @@ export const MatchLifecycleRepo = {
     runRpc('list_active_invites', { p_player_id: playerId }),
   leaveMatch: (matchId: string, playerId: string): Promise<RuleResult> =>
     runRpc('leave_match', { p_match_id: matchId, p_player_id: playerId }),
-  closeMatch: (matchId: string, captainId: string, action: 'CANCEL' | 'COMPLETE'): Promise<RuleResult> =>
-    runRpc('close_match', { p_match_id: matchId, p_captain_id: captainId, p_action: action }),
+  /** releaseSlot also cancels the captain's booking of the court. */
+  closeMatch: (matchId: string, captainId: string, action: 'CANCEL' | 'COMPLETE', releaseSlot = false): Promise<RuleResult> =>
+    runRpc('close_match', { p_match_id: matchId, p_captain_id: captainId, p_action: action, p_release_slot: releaseSlot }),
   matchState: (matchId: string, userId: string): Promise<any | null> =>
     runRpc('get_match_state', { p_match_id: matchId, p_user_id: userId }),
   roster: (matchId: string): Promise<any[]> => runRpc('get_match_roster', { p_match_id: matchId }),

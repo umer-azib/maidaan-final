@@ -1,0 +1,50 @@
+import { runRpc, type RuleResult } from './matchLifecycleRepo.js';
+import { SupabaseRepo } from './supabaseRepo.js';
+import { supabaseAdmin } from '../lib/supabase.js';
+import type { MatchDetails } from '../utils/matchDetails.js';
+
+export interface OpeningHours {
+  weekday: number;
+  isOpen: boolean;
+  opens: string;
+  closes: string;
+}
+export interface Schedule {
+  hours: OpeningHours[];
+  courts: { id: string; slotMinutes: number; price: number | null }[];
+  closedDates: { date: string; reason: string }[];
+}
+type LinkedMatch = MatchDetails & { area: string };
+
+/** The calendar and pay-at-venue bookings. The rules live in migrations 20261230000006 and 20261230000007. */
+export const SlotRepo = {
+  calendar: (venueId: string, date: string | null, viewerId: string): Promise<RuleResult> =>
+    runRpc('get_venue_calendar', { p_venue: venueId, p_date: date, p_viewer: viewerId }),
+  schedule: (venueId: string): Promise<any> => runRpc('get_venue_schedule', { p_venue: venueId }),
+  saveSchedule: (venueId: string, { hours, courts, closedDates }: Schedule, confirm: boolean): Promise<RuleResult> =>
+    runRpc('save_venue_schedule', { p_venue: venueId, p_hours: hours, p_courts: courts, p_closed: closedDates, p_confirm: confirm }),
+  reserve: (userId: string, courtId: string, startsAt: string, price: number, match: LinkedMatch | null): Promise<RuleResult> =>
+    runRpc('reserve_slot', { p_user: userId, p_court: courtId, p_starts_at: startsAt, p_price: price, p_match: match }),
+  addMatch: (userId: string, bookingId: string, match: LinkedMatch): Promise<RuleResult> =>
+    runRpc('create_booking_match', { p_user: userId, p_booking: bookingId, p_match: match }),
+  cancel: (actorId: string, bookingId: string, reason: string | null, cancelMatch: boolean): Promise<RuleResult> =>
+    runRpc('cancel_booking', { p_actor: actorId, p_booking: bookingId, p_reason: reason, p_cancel_match: cancelMatch }),
+  /** What the booking screen needs besides the booking. Only the venue owner gets the customer's name. */
+  async bookingContext(booking: { id: string; slot_id: string; owner_id: string; customer_id: string }, viewerId: string) {
+    const [slot, match, customer] = await Promise.all([
+      supabaseAdmin.from('hub_slots').select('hub_courts(sport, hub_owner_profiles(is_demo))').eq('id', booking.slot_id).maybeSingle(),
+      supabaseAdmin.from('matches').select('id').eq('booking_id', booking.id).in('status', ['OPEN', 'UPCOMING', 'FULL']).maybeSingle(),
+      viewerId === booking.owner_id ? SupabaseRepo.getProfile(booking.customer_id) : null,
+    ]);
+    if (slot.error || match.error) throw new Error((slot.error || match.error)!.message);
+    return {
+      sport: (slot.data as any)?.hub_courts?.sport ?? null,
+      demoListing: Boolean((slot.data as any)?.hub_courts?.hub_owner_profiles?.is_demo),
+      matchId: match.data?.id ?? null,
+      customerName: customer?.name ?? null,
+    };
+  },
+  /** The user's active booking behind a match, if there is one. */
+  bookingOfMatch: (matchId: string, userId: string): Promise<string | null> =>
+    runRpc('get_match_booking', { p_match_id: matchId, p_user: userId }),
+};

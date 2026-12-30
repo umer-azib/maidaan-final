@@ -15,6 +15,9 @@ import { ArenaHeader } from "../../components/ui/ArenaHeader";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { chatService, ChatRoom } from "../../services/chatService";
 import { socketService } from "../../services/socketService";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
+import { UnreadBadge } from "../../components/notifications/UnreadBadge";
+import { useInboxStore } from "../../store/useInboxStore";
 import { ConnectionBanner } from "../../components/chat/ConnectionBanner";
 
 type ChannelFilter = "ALL" | "DIRECT" | "SQUADS";
@@ -44,6 +47,7 @@ export default function ChatScreen() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const unread = useInboxStore((s) => s.rooms);
   const isMountedRef = React.useRef(true);
 
   const loadRooms = async (isPullRefresh = false) => {
@@ -95,8 +99,17 @@ export default function ChatScreen() {
         });
       });
 
+      // A chat that is not open sends no message event, so refresh the previews.
+      const stopInbox = socketService.onInboxChange(() => {
+        chatService
+          .getRooms(true)
+          .then((data) => isMountedRef.current && setRooms(data))
+          .catch(() => {});
+      });
+
       return () => {
         isMountedRef.current = false;
+        stopInbox();
         unsubscribe();
       };
     }, []),
@@ -135,14 +148,7 @@ export default function ChatScreen() {
         subtitle="Squad & direct conversations"
         locationBadge="Lahore"
         rightAction={
-          <Pressable
-            onPress={() => router.push("/notifications")}
-            className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center active:bg-[#1B1D22]"
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-          >
-            <Ionicons name="notifications-outline" size={19} color="#FFFFFF" />
-          </Pressable>
+          <NotificationBell />
         }
       />
 
@@ -274,6 +280,7 @@ export default function ChatScreen() {
             const isDirect =
               item.type === "DIRECT" || item.type === ("direct" as any);
             const memberCount = item.members?.length || 0;
+            const unreadCount = unread[item.id] || 0;
 
             return (
               <Pressable
@@ -281,7 +288,7 @@ export default function ChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${item.title}, ${
                   isDirect ? "direct channel" : "match squad"
-                }. Latest message: ${item.lastMessage || "No messages yet"}`}
+                }${unreadCount ? `, ${unreadCount} unread` : ""}. Latest message: ${item.lastMessage || "No messages yet"}`}
                 className="w-full p-4 rounded-2xl border mb-3 active:scale-[0.99] bg-[#141518]/25 border-white/[0.08] shadow-sm"
               >
                 <View className="flex-row items-start">
@@ -341,13 +348,14 @@ export default function ChatScreen() {
                     <View className="flex-row items-center">
                       <Text
                         numberOfLines={1}
-                        className="text-xs leading-4 flex-1 text-[#A0A5AD] font-normal"
+                        className={`text-xs leading-4 flex-1 ${unreadCount ? "text-white font-bold" : "text-[#A0A5AD] font-normal"}`}
                       >
                         {item.lastMessage
                           ? item.lastMessage
                           : "Channel opened. Send the first message."}
                       </Text>
 
+                      <UnreadBadge count={unreadCount} />
                       <Ionicons
                         name="chevron-forward"
                         size={14}

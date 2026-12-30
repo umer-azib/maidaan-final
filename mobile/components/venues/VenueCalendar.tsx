@@ -1,0 +1,163 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "../theme/Primitives";
+import { COLORS } from "../../constants/theme";
+import { slotService } from "../../services/slotService";
+import { socketService } from "../../services/socketService";
+import type { CalendarCourt, CalendarSlot, SlotState, VenueDay } from "../../types/calendar";
+import {
+  addDays, clockLabel, dayLabel, pakistanToday, slotTime, stateLabel, stateNow,
+} from "../../utils/venueCalendar";
+import { MonthPicker } from "./MonthPicker";
+import { Action, Notice, styles } from "./VenueUI";
+
+export interface PickedSlot {
+  court: CalendarCourt;
+  slot: CalendarSlot;
+}
+interface Props {
+  venueId: string;
+  sport?: string;
+  /** Runs for every slot that can be opened. */
+  onPick: (picked: PickedSlot) => void;
+  picked?: PickedSlot | null;
+  /** Changes when something else on the screen changed the slots. */
+  reloadKey?: number;
+}
+
+const STATE_COLORS: Record<SlotState, string> = {
+  AVAILABLE: "#22C55E",
+  OPEN_MATCH: "#E85D26",
+  MATCH_FULL: "#F59E0B",
+  BOOKED: "#A0A5AD",
+  PASSED: "#7A808A",
+  CLOSED: "#7A808A",
+};
+
+/** Choose a day, then see every court's slots for that day. The server decides each slot's state. */
+export function VenueCalendar({ venueId, sport = "All", onPick, picked, reloadKey = 0 }: Props) {
+  const [today, setToday] = useState(pakistanToday);
+  const [date, setDate] = useState(today);
+  const [day, setDay] = useState<VenueDay | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const clockOffset = useRef(0);
+  const latest = useRef(0);
+  const lastDate = addDays(today, 60);
+
+  const load = useCallback(async () => {
+    const order = ++latest.current;
+    try {
+      const next = await slotService.day(venueId, date);
+      if (order !== latest.current) return;
+      clockOffset.current = Date.parse(next.serverNow) - Date.now();
+      setNow(Date.parse(next.serverNow));
+      setToday(next.today);
+      setDay(next);
+      setError(null);
+    } catch (e) {
+      if (order === latest.current) setError((e as Error).message);
+    }
+  }, [venueId, date]);
+
+  useEffect(() => {
+    void load();
+  }, [load, reloadKey]);
+  const shown = day?.date === date ? day : null;
+  useEffect(
+    () =>
+      socketService.onSlotsChange((change) => {
+        const showsMatch = change?.matchId && shown?.courts.some((c) => c.slots.some((s) => s.matchId === change.matchId));
+        if (!change || change.venueId === venueId || showsMatch) void load();
+      }),
+    [venueId, load, shown],
+  );
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const time = Date.now() + clockOffset.current;
+      setNow(time);
+      // After midnight, move on from a day that is over.
+      const current = pakistanToday(time);
+      setToday(current);
+      setDate((chosen) => (chosen < current ? current : chosen));
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const courts = shown?.courts.filter((court) => sport === "All" || court.sport === sport) ?? [];
+  return (
+    <View style={styles.card}>
+      <MonthPicker value={date} today={today} lastDate={lastDate} onChange={setDate} />
+
+      <Text accessibilityRole="header" style={[styles.heading, { marginTop: 8 }]}>{dayLabel(date)}</Text>
+      {shown?.isOpen && shown.opens && shown.closes ? (
+        <Text style={styles.text}>Open {clockLabel(shown.opens)} to {clockLabel(shown.closes)}, Pakistan time</Text>
+      ) : shown ? (
+        <Text style={styles.text}>
+          {shown.closedReason === null
+            ? `Closed on ${dayLabel(date).split(" ")[0]}s.`
+            : `Closed on this date${shown.closedReason ? `: ${shown.closedReason}` : "."}`}
+        </Text>
+      ) : null}
+      <Notice error={error} />
+      {error ? <Action title="Try again" secondary onPress={() => void load()} /> : null}
+      {!shown && !error ? <ActivityIndicator color={COLORS.brandPrimary} accessibilityLabel="Loading slots" /> : null}
+      {shown && !courts.length ? <Text style={styles.text}>No courts for this sport.</Text> : null}
+      {courts.map((court) => (
+        <View key={court.id} style={{ gap: 8 }}>
+          <Text style={[styles.text, { fontWeight: "700" }]}>
+            {court.areaName ? `${court.areaName} · ` : ""}{court.name} · {court.sport}
+          </Text>
+          <View style={ui.slots}>
+            {court.slots.map((slot) => (
+              <SlotBox
+                key={slot.startsAt}
+                court={court}
+                slot={slot}
+                state={stateNow(slot, now)}
+                isOwner={shown!.isOwner}
+                isPicked={picked?.court.id === court.id && picked.slot.startsAt === slot.startsAt}
+                onPress={() => onPick({ court, slot })}
+              />
+            ))}
+          </View>
+          {!court.slots.length ? (
+            <Text style={styles.text}>
+              {!court.hasPrice && shown!.isOwner ? "Set a price for this court to offer slots." : "No slots on this day."}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function SlotBox({ court, slot, state, isOwner, isPicked, onPress }: {
+  court: CalendarCourt; slot: CalendarSlot; state: SlotState; isOwner: boolean; isPicked: boolean; onPress: () => void;
+}) {
+  const label = slot.isMine && state === "BOOKED" ? "Booked by you" : stateLabel(state, slot.spotsLeft);
+  // Players open free slots, matches and their own booking. Owners open bookings and matches.
+  const canOpen = state !== "PASSED" && state !== "CLOSED" && (Boolean(slot.matchId || slot.bookingId) || (state === "AVAILABLE" && !isOwner));
+  const time = `${slotTime(slot.startsAt)} to ${slotTime(slot.endsAt)}`;
+  const price = `Rs. ${slot.price.toLocaleString("en-PK")}`;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!canOpen}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !canOpen, selected: isPicked }}
+      accessibilityLabel={`${court.name}, ${time}, ${price}, ${label}`}
+      style={[ui.slot, { borderColor: isPicked ? COLORS.brandPrimary : `${STATE_COLORS[state]}66` }, isPicked && { borderWidth: 2 }, (state === "PASSED" || state === "CLOSED") && { opacity: 0.6 }]}
+    >
+      <Text numberOfLines={1} style={{ color: COLORS.textSecondary, fontSize: 11 }}>{court.name}</Text>
+      <Text style={{ color: COLORS.textPrimary, fontSize: 13, fontWeight: "800" }}>{time}</Text>
+      <Text style={{ color: "#D4D7DC", fontSize: 12 }}>{price}</Text>
+      <Text style={{ color: STATE_COLORS[state], fontSize: 12, fontWeight: "700" }}>{label}</Text>
+      {isOwner && slot.customerName ? <Text numberOfLines={1} style={{ color: "#D4D7DC", fontSize: 11 }}>{slot.customerName}</Text> : null}
+    </Pressable>
+  );
+}
+
+const ui = StyleSheet.create({
+  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  slot: { flexGrow: 1, flexBasis: 140, maxWidth: 240, padding: 12, gap: 3, borderRadius: 14, borderWidth: 1, backgroundColor: "rgba(20,21,24,.6)" },
+});

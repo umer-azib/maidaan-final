@@ -24,5 +24,6 @@ test("the app contains no bundled sample fixtures", () => {
 test("Discover explains an empty database instead of inventing matches", () => {
   const discover = fs.readFileSync(path.join(root, "app/(tabs)/discover.tsx"), "utf8");
   assert.match(discover, /No Upcoming Matches/);
-  assert.match(discover, /matchService\.getMatches\(\)/);
+  // The filters go to the server, so what is shown always comes from the database.
+  assert.match(discover, /matchService\.getMatches\(filters\)/);
 });

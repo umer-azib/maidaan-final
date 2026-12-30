@@ -10,14 +10,16 @@ import {
   Busy,
   styles,
 } from "../../components/venues/VenueUI";
+import { DemoNote } from "../../components/venues/DemoNote";
 import { FormInput } from "../../components/ui/FormInput";
 import { bookingService } from "../../services/bookingService";
-import { Booking, pkr, pakistanDate } from "../../types/booking";
+import { socketService } from "../../services/socketService";
+import { type BookingDetails as Details, isPaidAtVenue, pkr, pakistanDate } from "../../types/booking";
 import { useAuthStore } from "../../store/useAuthStore";
 export default function BookingDetails() {
   const { id } = useLocalSearchParams<{ id: string }>(),
     user = useAuthStore((s) => s.currentUser?.id);
-  const [booking, setBooking] = useState<Booking | null>(null),
+  const [details, setDetails] = useState<Details | null>(null),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -26,11 +28,19 @@ export default function BookingDetails() {
     [reason, setReason] = useState(""),
     [cancelling, setCancelling] = useState(false),
     [message, setMessage] = useState("");
+  const booking = details?.booking ?? null;
+  const matchId = details?.matchId ?? null;
   const refresh = useCallback(async () => {
-    const b = await bookingService.details(id);
-    setBooking(b);
-    return b;
+    setDetails(await bookingService.details(id));
   }, [id]);
+  // The other side cancelled, or something else about this booking changed.
+  useEffect(
+    () =>
+      socketService.onInboxChange(() => {
+        bookingService.details(id, true).then(setDetails).catch(() => {});
+      }),
+    [id],
+  );
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -38,7 +48,7 @@ export default function BookingDetails() {
       bookingService
         .details(id)
         .then((b) => {
-          if (active) setBooking(b);
+          if (active) setDetails(b);
         })
         .catch((e) => {
           if (active) setError(e.message);
@@ -58,7 +68,7 @@ export default function BookingDetails() {
       bookingService
         .details(id)
         .then((b) => {
-          if (active) setBooking(b);
+          if (active) setDetails(b);
         })
         .catch(() => {});
     }, 6000);
@@ -75,6 +85,7 @@ export default function BookingDetails() {
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to update booking.");
+      bookingService.details(id, true).then(setDetails).catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -95,6 +106,7 @@ export default function BookingDetails() {
         );
     });
   }
+  const atVenue = booking ? isPaidAtVenue(booking) : false;
   const owner = booking?.owner_id === user,
     customer = booking?.customer_id === user,
     active =
@@ -109,6 +121,18 @@ export default function BookingDetails() {
           ? booking.paid_minor
           : Math.max(0, booking.paid_minor - booking.advance_minor)
     : 0;
+  const reasonRequired = owner;
+  function createMatch() {
+    if (!booking) return;
+    router.push({
+      pathname: "/captain/create-match",
+      params: {
+        bookingId: booking.id, startsAt: booking.starts_at, price: String(booking.total_minor / 100),
+        sport: details?.sport ?? "football", venueName: booking.venue_name, courtName: booking.space_name,
+        location: booking.location,
+      },
+    });
+  }
   return (
     <Page title="Booking details">
       <Notice error={error} />
@@ -128,8 +152,36 @@ export default function BookingDetails() {
               {booking.status.replace(/_/g, " ")}
             </Text>
             <Text style={styles.text}>Reference: {booking.id}</Text>
-            <Text style={styles.text}>Sandbox · {booking.provider}</Text>
+            <Text style={styles.text}>{atVenue ? "Pay at venue" : `Sandbox · ${booking.provider}`}</Text>
+            <DemoNote show={details?.demoListing} />
+            {details?.customerName ? (
+              <Text style={styles.text}>Booked by {details.customerName}</Text>
+            ) : null}
+            {matchId ? (
+              <Action title="Open the match for this slot" secondary onPress={() => router.push(`/match/${matchId}`)} />
+            ) : customer && booking.status === "CONFIRMED" && beforeStart ? (
+              <Action title="Create a match for this slot" onPress={createMatch} />
+            ) : null}
           </Card>
+          {atVenue ? (
+            <Card>
+              <Text style={styles.heading}>{pkr(booking.total_minor)} · Pay at venue</Text>
+              <Text style={styles.text}>
+                {active
+                  ? booking.venue_paid_minor > 0
+                    ? "The venue has recorded your payment."
+                    : "Nothing is paid online. Pay the venue when you play."
+                  : "This booking is no longer active, so nothing is due."}
+              </Text>
+              {active && beforeStart ? (
+                <Text style={styles.text}>You can cancel for free until the slot starts.</Text>
+              ) : null}
+              {booking.cancellation_reason ? (
+                <Text style={styles.text}>Cancellation reason: {booking.cancellation_reason}</Text>
+              ) : null}
+            </Card>
+          ) : (
+          <>
           <Card>
             <Text style={styles.heading}>Payment summary</Text>
             <Text style={styles.text}>Total: {pkr(booking.total_minor)}</Text>
@@ -195,6 +247,8 @@ export default function BookingDetails() {
               </Text>
             ) : null}
           </Card>
+          </>
+          )}
           {customer && booking.status === "PAYMENT_PENDING" ? (
             <Card>
               <Text style={styles.heading}>Complete sandbox payment</Text>
@@ -250,13 +304,21 @@ export default function BookingDetails() {
           {cancelling && active ? (
             <Card>
               <Text style={styles.heading}>Confirm cancellation</Text>
-              <Text style={styles.text}>
-                Refund under the saved terms: {pkr(refundable)}. Eligible
-                refunds are processed separately; cancelling does not mean the
-                money has already been returned.
-              </Text>
+              {matchId ? (
+                <Text style={styles.error}>
+                  This slot has a match. Cancelling the booking also cancels the
+                  match and tells its players.
+                </Text>
+              ) : null}
+              {atVenue ? null : (
+                <Text style={styles.text}>
+                  Refund under the saved terms: {pkr(refundable)}. Eligible
+                  refunds are processed separately; cancelling does not mean the
+                  money has already been returned.
+                </Text>
+              )}
               <FormInput
-                label="Cancellation reason"
+                label={reasonRequired ? "Cancellation reason" : "Cancellation reason (optional)"}
                 multiline
                 value={reason}
                 onChangeText={setReason}
@@ -264,10 +326,10 @@ export default function BookingDetails() {
               <Action
                 title="Confirm cancellation"
                 danger
-                disabled={busy || reason.trim().length < 5}
+                disabled={busy || (reasonRequired && reason.trim().length < 5)}
                 onPress={() =>
                   run(async () => {
-                    await bookingService.cancel(id, reason);
+                    await bookingService.cancel(id, reason, Boolean(matchId));
                     setCancelling(false);
                   })
                 }

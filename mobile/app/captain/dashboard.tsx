@@ -1,6 +1,6 @@
 import { placeLabel } from "../../utils/areaLabel";
 import { formatMatchWhen } from "../../utils/matchSchedule";
-import { isActiveCapability } from "../../utils/capabilities";
+import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useMemo } from "react";
@@ -19,6 +19,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { MatchSlotItem } from "../../constants/matches";
 import { IMAGES } from "../../constants/images";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { VenueBrowseCard } from "../../components/venues/VenueBrowseCard";
@@ -95,10 +96,10 @@ export interface CaptainFixture {
 }
 
 export default function CaptainDashboardScreen() {
-  const { currentUser, roles, activeMode, captainProfile } = useAuthStore();
+  const { currentUser, captainProfile } = useAuthStore();
 
   // Determine current effective role without modifying store
-  const isCaptain = isActiveCapability(roles, activeMode, "TEAM_CAPTAIN");
+  const isCaptain = useRoleScreen("TEAM_CAPTAIN");
 
   // =========================================================================
   // 1. ROLE GUARD: NON-CAPTAIN USER ACCESS
@@ -571,23 +572,7 @@ function CaptainWorkspace({
         showBack
         onBack={() => router.replace("/(tabs)/discover")}
         rightAction={
-          <Pressable
-            onPress={() => router.push("/notifications")}
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              backgroundColor: "#1B1D22",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.08)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Ionicons name="notifications-outline" size={19} color="#FFFFFF" />
-          </Pressable>
+          <NotificationBell />
         }
       />
 

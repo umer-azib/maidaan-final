@@ -68,8 +68,7 @@ const getSportIcon = (
 export default function MatchDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { roles, activeMode } = useAuthStore();
-  const currentRole = roles.includes(activeMode) ? activeMode : "PLAYER";
+  const roles = useAuthStore((state) => state.roles);
 
   const [match, setMatch] = useState<MatchSlotItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -543,7 +542,7 @@ export default function MatchDetailsScreen() {
         <MatchActionBar
           matchId={match.id}
           state={state}
-          canPlay={currentRole === "PLAYER"}
+          canPlay={roles.includes("PLAYER")}
           onChanged={loadState}
         />
       </View>

@@ -9,7 +9,7 @@ process.env.NODE_ENV = "test";
 import app from "../src/app.js";
 import { supabaseAdmin } from "../src/lib/supabase.js";
 import { SupabaseRepo } from "../src/models/supabaseRepo.js";
-import { SLOT_DAYS, matches, slotTimes, venues, type AccountKey } from "../scripts/testData/content.js";
+import { SLOT_MINUTES, matches, namedCourts, venues, type AccountKey } from "../scripts/testData/content.js";
 import { topUp, type Call, type SeedState } from "../scripts/testData/topUp.js";
 
 const ROLES = { admin1: "ADMIN", owner1: "HUB_OWNER", owner2: "HUB_OWNER", captain1: "TEAM_CAPTAIN", captain2: "TEAM_CAPTAIN", player1: "PLAYER", player2: "PLAYER", player3: "PLAYER", player4: "PLAYER" } as const;
@@ -51,12 +51,20 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
     if (method !== "GET") log.push(`${method} ${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ":id")}`);
     if (path.endsWith("/join") || path.startsWith("/api/join-requests/")) return { id: "request" } as any;
     if (path.endsWith("/photo")) return { url: supabaseAdmin.storage.from("profile-photos").getPublicUrl(`${ids[who]}/a.png`).data.publicUrl } as any;
+    // Opening hours live in the database, so this keeps only what the seed sends.
+    if (path === "/api/hub/schedule") {
+      if (method === "PUT") return void schedules.set(venueId!, body) as any;
+      const { hub } = await http_(who, "GET", "/api/hub/venue", undefined, venueId);
+      return { hours: [], closedDates: [], courts: hub.spaces.map((s: any) => ({ id: s.id, name: s.name, slotMinutes: 60, price: null })) } as any;
+    }
     return http_(who, method, path, body, venueId);
   };
+  const schedules = new Map<string, any>();
+  const demo: string[] = [];
   const state = Object.fromEntries(keys.map((key) => [key, {}])) as Record<AccountKey, SeedState>;
   const run = async () => {
     log = [];
-    return topUp({ call, ids, state, save: async () => {} });
+    return topUp({ call, ids, state, save: async () => {}, markDemo: async (id) => void demo.push(id) });
   };
   const ownerVenues = async (owner: AccountKey) => {
     const { venues: owned } = await http_(owner, "GET", "/api/hub/venues");
@@ -81,15 +89,22 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
   const unchanged = (before: Map<string, string>, after: Map<string, string>) => {
     for (const [key, value] of before) assert.equal(after.get(key), value, `${key} changed or was removed`);
   };
-  const courts = venues.reduce((sum, venue) => sum + venue.courts.length, 0);
   try {
     for (const key of keys) await SupabaseRepo.createProfile({ id: ids[key], name: key, email: `${key}@example.com`, role: ROLES[key] });
 
     await t.test("the first run creates everything once", async () => {
-      assert.deepEqual(await run(), { slots: courts * SLOT_DAYS * slotTimes.length, matches: matches.length });
+      assert.deepEqual(await run(), { matches: matches.length });
+      const owned = [...(await ownerVenues("owner1")), ...(await ownerVenues("owner2"))];
+      for (const venue of owned) {
+        const wanted = namedCourts(venues.find((v) => v.name === (venue.name ?? venue.hub_name))!);
+        assert.deepEqual(venue.spaces.map((s: any) => s.name).sort(), wanted.map((c) => c.name).sort());
+        for (const court of schedules.get(venue.id ?? venue.user_id).courts)
+          assert.deepEqual([court.slotMinutes, court.price], [SLOT_MINUTES, wanted.find((c) => c.name === court.name)!.price]);
+      }
+      assert.equal(new Set(demo).size, venues.length, "every seeded venue shows the demo line");
       assert.equal((await ownerVenues("owner1")).length + (await ownerVenues("owner2")).length, venues.length);
       const before = await snapshot();
-      assert.deepEqual(await run(), { slots: 0, matches: 0 });
+      assert.deepEqual(await run(), { matches: 0 });
       assert.deepEqual(log, [], "a second run writes nothing");
       assert.deepEqual(await snapshot(), before);
     });
@@ -105,15 +120,10 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
       const court = venue.spaces[0];
       const { id: courtId, hubOwnerId: _o, createdAt: _c, updatedAt: _u, ...courtFields } = court;
       await http_("owner1", "PUT", `/api/hub/spaces/${courtId}`, { ...courtFields, name: "Edited Court" }, venueId);
-      const own = venue.slots.filter((s: any) => s.courtId === courtId);
-      const last = own.at(-1);
-      const lastDate = new Date(Date.parse(last.startsAt) + 5 * 3600_000).toISOString().slice(0, 10);
-      await http_("owner1", "PUT", `/api/hub/slots/${last.id}`, { date: lastDate, startTime: "21:00", endTime: "22:00", courtId, price: 7777, bookingEnabled: false }, venueId);
-      const removed = own[0];
-      await http_("owner1", "DELETE", `/api/hub/slots/${removed.id}`, undefined, venueId);
+      const lastDate = "2027-03-07";
+      await http_("owner1", "POST", "/api/hub/slots", { date: lastDate, startTime: "21:00", endTime: "22:00", courtId, price: 7777, bookingEnabled: false }, venueId);
       // A whole court that the owner removed.
       const gone = other.spaces[0];
-      for (const slot of other.slots.filter((s: any) => s.courtId === gone.id)) await http_("owner1", "DELETE", `/api/hub/slots/${slot.id}`, undefined, otherId);
       await http_("owner1", "DELETE", `/api/hub/spaces/${gone.id}`, undefined, otherId);
       // A court and slot the owner added.
       const extra = (await http_("owner1", "POST", "/api/hub/spaces", { ...courtFields, name: "My own court", areaName: "Mine" }, venueId)).space;
@@ -125,22 +135,19 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
         (await list(id)).map((m) => (m.id === cancelled.id ? { ...m, status: "CANCELLED" } : m)));
 
       const edited = await snapshot();
-      assert.deepEqual(await run(), { slots: 0, matches: 0 });
+      assert.deepEqual(await run(), { matches: 0 });
       assert.deepEqual(log, [], "nothing is put back");
       assert.deepEqual(await snapshot(), edited);
 
-      // Three days later: three new days of slots, no match has passed yet.
+      // Three days later no match has passed yet, so there is nothing to add.
       mock.timers.tick(3 * DAY);
-      const later = await run();
-      assert.deepEqual(later, { slots: (courts - 1) * 3 * slotTimes.length, matches: 0 });
-      assert.ok(log.every((line) => line === "POST /api/hub/slots"), log.join());
+      assert.deepEqual(await run(), { matches: 0 });
+      assert.deepEqual(log, []);
       unchanged(edited, await snapshot());
       const now = (await ownerVenues("owner1")).find((v) => (v.id ?? v.user_id) === venueId)!;
       assert.equal(now.hub_name ?? now.name, "Edited Venue");
-      const added = now.slots.filter((s: any) => s.courtId === courtId && !own.some((o: any) => o.id === s.id));
-      assert.ok(added.length === 6 && added.every((s: any) => s.price === 7777), "new slots use the edited price");
-      assert.equal(now.slots.filter((s: any) => s.courtId === extra.id).length, 1, "the owner's own court is left alone");
-      assert.equal(now.slots.some((s: any) => s.startsAt === removed.startsAt && s.courtId === courtId), false);
+      assert.ok(now.spaces.some((s: any) => s.name === "Edited Court") && now.spaces.some((s: any) => s.id === extra.id));
+      assert.deepEqual(now.slots.map((s: any) => s.price).sort(), [7777, 900]);
     });
 
     await t.test("a match is added again only after its date has passed", async () => {
@@ -148,14 +155,14 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
       mock.timers.tick(3 * DAY); // midday, six days after the start
       const due = matches.filter((m) => m.inDays < 6 || (m.inDays === 6 && m.startTime < "12:00")).length;
       assert.equal((await run()).matches, due);
-      assert.ok(log.every((line) => /^POST \/api\/(hub\/slots|matches|matches\/:id\/join)$|^PATCH \/api\/join-requests\/request$/.test(line)), log.join());
+      assert.ok(log.every((line) => /^POST \/api\/(matches|matches\/:id\/join)$|^PATCH \/api\/join-requests\/request$/.test(line)), log.join());
       unchanged(before, await snapshot());
       const all = [...(await captainMatches("captain1")), ...(await captainMatches("captain2"))];
       assert.equal(all.length, matches.length + due, "old matches are kept");
       assert.equal((await run()).matches, 0);
       mock.timers.tick(20 * DAY);
       const longAfter = await snapshot();
-      assert.deepEqual(await run(), { slots: (courts - 1) * SLOT_DAYS * slotTimes.length, matches: matches.length });
+      assert.deepEqual(await run(), { matches: matches.length });
       unchanged(longAfter, await snapshot());
     });
   } finally {

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { SlotController } from '../controllers/slotController.js';
 import { VenueController } from '../controllers/venueController.js';
 import { HubCourtController } from '../controllers/hubCourtController.js';
 import { HubVerificationController } from '../controllers/hubVerificationController.js';
@@ -18,6 +19,8 @@ router.delete('/spaces/:id', ...owner, VenueController.deleteSpace);
 router.post('/slots', ...owner, VenueController.saveSlot);
 router.put('/slots/:id', ...owner, VenueController.saveSlot);
 router.delete('/slots/:id', ...owner, VenueController.deleteSlot);
+router.get('/schedule', ...owner, SlotController.schedule);
+router.put('/schedule', ...owner, SlotController.saveSchedule);
 router.post('/photos', ...owner, VenueController.uploadPhoto);
 
 // Hub Dashboard Aggregated Summary (Strictly HUB_OWNER role required)

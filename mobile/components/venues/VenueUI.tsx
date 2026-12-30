@@ -12,6 +12,7 @@ import {
 } from "../theme/Primitives";
 import { SafeAreaView } from "../theme/Primitives";
 import * as ImagePicker from "expo-image-picker";
+import { NotificationBell } from "../notifications/NotificationBell";
 import { ArenaHeader } from "../ui/ArenaHeader";
 import { venueService } from "../../services/venueService";
 import { COLORS, RADIUS } from "../../constants/theme";
@@ -129,6 +130,7 @@ export function Page({
         title={title}
         showBack={showBack}
         fallbackRoute="/(tabs)/discover"
+        rightAction={tabbed ? <NotificationBell /> : undefined}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

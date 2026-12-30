@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Text } from "../theme/Primitives";
 import { router, useFocusEffect } from "expo-router";
-import { FormInput } from "../../components/ui/FormInput";
+import { SearchBar } from "../ui/SearchBar";
 import {
   Page,
   Card,
@@ -51,6 +51,17 @@ export default function VenueDirectory({
     [error, setError] = useState<string | null>(null),
     [reload, setReload] = useState(0);
   const selectedSport = sportFilter ?? sport;
+  const [clearKey, setClearKey] = useState(0);
+  const isFiltered = Boolean(search.trim() || areaId || areaQuery.trim() || (!sportFilter && sport !== "All"));
+  function clearAll() {
+    setSearch("");
+    setTerm("");
+    setAreaId("");
+    setAreaQuery("");
+    setAreaTerm("");
+    setSport("All");
+    setClearKey((n) => n + 1);
+  }
   useEffect(() => {setSearch(initialSearch);setTerm(initialSearch.trim());}, [initialSearch]);
   useEffect(() => {
     setView(initialView);
@@ -128,7 +139,9 @@ export default function VenueDirectory({
         subtitle="Explore venues, photos, facilities and available slots with prices."
       />
       <Card heading="Find a venue">
+        <SearchBar value={search} onChange={setSearch} label="Search venues" placeholder="Venue name, area or sport" />
         <LocationFields
+          key={clearKey}
           cityId={cityId}
           areaId={areaId}
           allowAll
@@ -136,18 +149,6 @@ export default function VenueDirectory({
           onChange={(city, area) => {
             setCityId(city);
             setAreaId(area);
-          }}
-        />
-        <FormInput
-          label="Search venue name or address"
-          value={search}
-          onChangeText={setSearch}
-        />
-        <Action
-          title="Search hubs"
-          onPress={() => {
-            setTerm(search.trim());
-            setReload((n) => n + 1);
           }}
         />
         <Choices
@@ -164,6 +165,7 @@ export default function VenueDirectory({
             onChange={setSport}
           />
         ) : null}
+        {isFiltered ? <Action title="Clear search" secondary onPress={clearAll} /> : null}
       </Card>
       <Notice error={error} />
       {!loading && !error && view === "Map" ? (
@@ -194,7 +196,13 @@ export default function VenueDirectory({
         <Busy />
       ) : !error && !hubs.length ? (
         <Card>
-          <Text style={styles.text}>No hubs match this search yet.</Text>
+          <Text style={styles.heading}>No venues found</Text>
+          <Text style={styles.text}>
+            {isFiltered
+              ? "No venue fits this search. Check the spelling, or try another area or sport."
+              : "No venues are listed here yet."}
+          </Text>
+          {isFiltered ? <Action title="Show all venues" onPress={clearAll} /> : null}
         </Card>
       ) : !error ? (
         hubs.map((hub) => (
@@ -210,16 +218,7 @@ export default function VenueDirectory({
               {hub.isVerified ? "Verified venue" : "Verification pending"}
             </Text>
             <Text style={styles.text}>
-              {
-                hub.slots.filter(
-                  (s) =>
-                    !selectedSport ||
-                    selectedSport === "All" ||
-                    hub.spaces.find((c) => c.id === s.courtId)?.sport ===
-                      selectedSport,
-                ).length
-              }{" "}
-              upcoming slots
+              {hub.spaces.length} {hub.spaces.length === 1 ? "court" : "courts"}
             </Text>
             <Action
               title={`View ${hub.name}`}

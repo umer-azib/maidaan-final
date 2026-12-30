@@ -9,7 +9,7 @@ No secrets in this file. Update it after each step.
 - Do not edit `backend/.env`. Gemini and Groq keys: light testing only.
 - Keep Supabase Auth (no Firebase). Do not test checkout or call Safepay.
 - Do not delete `.git`; a private repo with fresh history comes later.
-- **The seeded data is permanent.** Never delete, reset or overwrite the 9 accounts, their profiles, teams, venues, courts, slots and matches, or edits made in the app. `testdata:cleanup` is switched off, even with `--yes`. `testdata:seed` only adds slots for new days and matches whose date has passed.
+- **The seeded data is permanent.** Never delete, reset or overwrite the 9 accounts, their profiles, teams, venues, courts, slots and matches, or edits made in the app. `testdata:cleanup` is switched off, even with `--yes`. `testdata:seed` only adds matches whose date has passed. Slots come from the weekly opening hours.
 - No deployment or touch-ups yet. If a database push fails: stop, no reset or repair.
 
 ## Checklist
@@ -46,9 +46,21 @@ From the project root:
 - Leave `EXPO_PUBLIC_API_URL` empty for local work. The browser then uses `localhost:5000`, and a phone uses
   the PC's Wi-Fi address on port 5000.
 - Ask before any firewall change; allow private networks only.
+- Notifications for a closed app are not set up. The APK will need: a Firebase project with its `google-services.json` (used only to deliver Android
+  push), the `expo-notifications` package and an EAS project id, a table of device tokens with row-level security, a server step that
+  sends through Expo's push service when `notifications` gains a row, and a permission question asked only after the user taps Enable.
 - Email confirmation is on and must stay on. Google sign-in is off in Supabase, so its button will not work yet.
 - Supabase's built-in email sender is limited and may refuse addresses outside the project team. For the second
   test user, create it in Authentication > Users with auto-confirm, or set up SMTP.
+
+## Second build (approved by owner, 2026-12-30)
+- [x] 1. Notifications and unread counts (migration 20261230000005 applied). Cause: messages went only to people with that chat open, and nothing showed unread numbers
+- [x] 2. Venue calendar and slots (migrations 20261230000006 and 20261230000007 applied). Slots come from weekly opening hours, 60 days ahead, without running the seed
+- [x] 3. Booking without online payment: "Pay at venue", "Just book" or "Create a match for this slot", cancel with or without releasing the slot
+- [x] 4. Becoming a captain from the match form (pop-up, both roles kept, notification). A captain role removed by an admin stays removed
+- [x] 5. Search: one search bar on Discover plus filters for day, level, area and open spots; name, area and sport search on Venues. All filtering is on the server
+- [x] 6. Natural court names and one small demo line (migration 20261230000008 applied; 14 seeded courts renamed, edited names are never touched)
+- [x] 7. Full test (2026-12-30): 51 of 51 test files pass. Live checks at phone and desktop size cover unread counts, all 17 notification types, calendar, owner changes, five people booking one slot together, linked matches, captain pop-up, search, privacy and all 9 logins. Copied to maidaan-private as a new commit, not pushed. Not tested: online payments, real phones, push for a closed app
 
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed

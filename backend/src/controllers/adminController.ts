@@ -5,7 +5,9 @@ import {
   ReportCategory,
   ReportStatus,
   Sport,
+  venueOwnerId,
 } from '../models/supabaseRepo.js';
+import { refreshInbox } from '../services/inbox.js';
 
 const VALID_VERIFICATION_STATUSES: HubVerificationStatus[] = [
   'PENDING',
@@ -196,6 +198,8 @@ export const AdminController = {
         adminNote: adminNote ? adminNote.trim() : null,
       });
 
+      const venue = updated && (await SupabaseRepo.getHubOwnerProfile(updated.hubOwnerId));
+      if (venue) refreshInbox([venueOwnerId(venue)]);
       res.status(200).json({ request: updated });
     } catch (err: any) {
       console.error('[AdminController.reviewHubVerification] Error:', err);

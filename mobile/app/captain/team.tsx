@@ -1,4 +1,4 @@
-import { isActiveCapability } from "../../utils/capabilities";
+import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
@@ -43,8 +43,8 @@ const SKILL_METAS: Record<SkillLevel, { label: string; tierBadge: string }> = {
 };
 
 export default function CaptainTeamScreen() {
-  const { currentUser, roles, activeMode, captainProfile } = useAuthStore();
-  const isCaptain = isActiveCapability(roles, activeMode, "TEAM_CAPTAIN");
+  const { currentUser, captainProfile } = useAuthStore();
+  const isCaptain = useRoleScreen("TEAM_CAPTAIN");
 
   const [team, setTeam] = useState<TeamModel | null>(null);
   const [members, setMembers] = useState<TeamMemberModel[]>([]);

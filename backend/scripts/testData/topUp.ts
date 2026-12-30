@@ -1,11 +1,12 @@
 /**
  * Adds test data without changing what is already there.
  * - An account is set up once. After that its profile, team, venues and courts are never written again.
- * - Later runs only add slots for new days, and a new match when the last one with that title has passed.
+ * - Later runs only add a new match when the last one with that title has passed.
+ * - Slots need no seeding, because every venue makes them from its weekly opening hours.
  */
 import { drawAvatar } from "./avatar.js";
 import {
-  SAMPLE_AREA, SLOT_DAYS, matches as sampleMatches, players, slotTimes, venueDescription, venues,
+  SLOT_MINUTES, matches as sampleMatches, namedCourts, players, venueDescription, venues,
   type AccountKey, type MatchContent,
 } from "./content.js";
 
@@ -13,14 +14,14 @@ export type Call = <T = any>(who: AccountKey, method: string, path: string, body
 /** Kept on the server with each account, so removed or renamed items are never added again. */
 export interface SeedState {
   setUp?: boolean;
-  /** The last day (YYYY-MM-DD) that already received sample slots. */
-  slotsThrough?: string;
 }
 export interface TopUpContext {
   call: Call;
   ids: Record<AccountKey, string>;
   state: Record<AccountKey, SeedState>;
   save(who: AccountKey, state: SeedState): Promise<void>;
+  /** Turns on the "Demo listing" line for a venue. */
+  markDemo(venueId: string): Promise<void>;
   matches?: MatchContent[];
   log?(message: string): void;
 }
@@ -61,7 +62,7 @@ async function setUpPlayer({ call, ids }: TopUpContext, key: AccountKey) {
       await call(key, "POST", "/api/captain/team/members", { userId: ids[member], memberRole: "PLAYER", status: "ACTIVE" });
 }
 
-async function setUpVenues({ call, ids, log }: TopUpContext, owner: Owner) {
+async function setUpVenues({ call, ids, markDemo, log }: TopUpContext, owner: Owner) {
   const phone = owner === "owner1" ? "+920000000011" : "+920000000012";
   for (const venue of venues.filter((item) => item.owner === owner)) {
     const sports = [...new Set(venue.courts.map((court) => court.sport))];
@@ -82,11 +83,19 @@ async function setUpVenues({ call, ids, log }: TopUpContext, owner: Owner) {
     } else if (!id) id = (await call(owner, "POST", "/api/hub/venues", details)).hub.id;
 
     const { hub } = await call(owner, "GET", "/api/hub/venue", undefined, id);
-    for (const [index, { price: _price, ...court }] of venue.courts.entries()) {
-      const name = `Sample court ${index + 1}`;
-      if (!hub.spaces.some((item: { name: string }) => item.name === name))
-        await call(owner, "POST", "/api/hub/spaces", { ...court, name, areaName: SAMPLE_AREA }, id);
-    }
+    const courts = namedCourts(venue);
+    for (const { price: _price, ...court } of courts)
+      if (!hub.spaces.some((item: { name: string }) => item.name === court.name))
+        await call(owner, "POST", "/api/hub/spaces", court, id);
+    const { hours, closedDates, courts: schedule } = await call(owner, "GET", "/api/hub/schedule", undefined, id);
+    await call(owner, "PUT", "/api/hub/schedule", {
+      hours, closedDates,
+      courts: schedule.map((court: { name: string; price: number | null }) => {
+        const price = courts.find((item) => item.name === court.name)?.price;
+        return court.price === null && price ? { ...court, slotMinutes: SLOT_MINUTES, price } : court;
+      }),
+    }, id);
+    await markDemo(id);
     const verification = await call(owner, "GET", "/api/hub/verification", undefined, id);
     if (!verification.isVerified && verification.status === "NOT_SUBMITTED") {
       const request = await call(owner, "POST", "/api/hub/verification-request", undefined, id);
@@ -95,41 +104,6 @@ async function setUpVenues({ call, ids, log }: TopUpContext, owner: Owner) {
     }
     log?.(`  venue ready: ${venue.name} (${owner})`);
   }
-}
-
-/** The price in the sample content, used only until a court has slots of its own. */
-const samplePrice = (venueName: string, courtName: string) =>
-  venues.find((venue) => venue.name === venueName)?.courts[Number(/^Sample court (\d+)$/.exec(courtName)?.[1]) - 1]?.price;
-
-async function addSlots(ctx: TopUpContext, owner: Owner): Promise<number> {
-  const through = ctx.state[owner].slotsThrough || "";
-  const days = Array.from({ length: SLOT_DAYS }, (_, day) => pakistanDate(day + 1)).filter((date) => date > through);
-  if (!days.length) return 0;
-  let added = 0;
-  const { venues: owned } = await ctx.call(owner, "GET", "/api/hub/venues");
-  for (const { id } of owned as { id: string }[]) {
-    const { hub } = await ctx.call(owner, "GET", "/api/hub/venue", undefined, id);
-    for (const court of hub.spaces as { id: string; name: string; areaName?: string; status?: string }[]) {
-      // Courts you add yourself, and courts you close, are left alone.
-      const sample = court.areaName === SAMPLE_AREA || /^Sample court \d+$/.test(court.name);
-      if (!sample || court.status === "UNAVAILABLE") continue;
-      const existing = (hub.slots as { courtId: string; startsAt: string; endsAt: string; price: number }[])
-        .filter((slot) => slot.courtId === court.id)
-        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-      const price = existing.at(-1)?.price ?? samplePrice(hub.name, court.name);
-      if (price === undefined) continue;
-      const wanted = days
-        .flatMap((date) => slotTimes.map(([startTime, endTime]) => ({ date, startTime, endTime })))
-        .filter(({ date, startTime, endTime }) =>
-          !existing.some((slot) => Date.parse(slot.startsAt) < pakistanTime(date, endTime) && pakistanTime(date, startTime) < Date.parse(slot.endsAt)));
-      // Payments are not set up, so online booking stays off.
-      await Promise.all(wanted.map((slot) =>
-        ctx.call(owner, "POST", "/api/hub/slots", { ...slot, courtId: court.id, price, bookingEnabled: false }, id)));
-      added += wanted.length;
-    }
-  }
-  await remember(ctx, owner, { slotsThrough: days.at(-1) });
-  return added;
 }
 
 async function addMatches({ call, matches = sampleMatches, log }: TopUpContext, captain: Captain): Promise<number> {
@@ -154,7 +128,7 @@ async function addMatches({ call, matches = sampleMatches, log }: TopUpContext, 
   return added;
 }
 
-export async function topUp(ctx: TopUpContext): Promise<{ slots: number; matches: number }> {
+export async function topUp(ctx: TopUpContext): Promise<{ matches: number }> {
   const isNew = (key: AccountKey) => !ctx.state[key].setUp;
   const keys = (Object.keys(players) as AccountKey[]).filter(isNew);
   // Captains come last, because their teams need the players.
@@ -164,13 +138,10 @@ export async function topUp(ctx: TopUpContext): Promise<{ slots: number; matches
       await remember(ctx, key, { setUp: true });
     }
   const owners: Owner[] = ["owner1", "owner2"];
-  const slots = await Promise.all(owners.map(async (owner) => {
-    if (isNew(owner)) {
-      await setUpVenues(ctx, owner);
-      await remember(ctx, owner, { setUp: true });
-    }
-    return addSlots(ctx, owner);
+  await Promise.all(owners.filter(isNew).map(async (owner) => {
+    await setUpVenues(ctx, owner);
+    await remember(ctx, owner, { setUp: true });
   }));
   const added = await Promise.all((["captain1", "captain2"] as const).map((captain) => addMatches(ctx, captain)));
-  return { slots: slots[0] + slots[1], matches: added[0] + added[1] };
+  return { matches: added[0] + added[1] };
 }

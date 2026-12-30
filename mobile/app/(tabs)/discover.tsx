@@ -13,14 +13,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import { MatchFixtureCard } from "../../components/ui/MatchFixtureCard";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { VenueBrowseCard } from "../../components/venues/VenueBrowseCard";
 import { SkeletonCard } from "../../components/ui/SkeletonCard";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { FormInput } from "../../components/ui/FormInput";
+import { SearchBar } from "../../components/ui/SearchBar";
+import { MonthPicker } from "../../components/venues/MonthPicker";
+import { Card, Choices } from "../../components/venues/VenueUI";
+import { addDays, dayLabel, pakistanToday } from "../../utils/venueCalendar";
 import { MatchSlotItem } from "../../constants/matches";
-import { Sport } from "../../types";
+import type { SkillLevel, Sport } from "../../types";
 import { weatherService, WeatherOutlook } from "../../services/weatherService";
 import { WeatherCompactBar } from "../../components/ui/WeatherCompactBar";
-import { matchService } from "../../services/matchService";
+import { matchService, type MatchFilters } from "../../services/matchService";
 import {GuideButton} from '../../components/guide/AppGuide';
 import {AppearanceButton} from '../../components/theme/AppearanceControls';
 
@@ -56,10 +62,46 @@ const getSportIcon = (
   }
 };
 
+interface ExtraFilters {
+  date: string | null;
+  skill: string;
+  area: string;
+  spots: string;
+}
+const ANY = "Any";
+const NO_FILTERS: ExtraFilters = { date: null, skill: ANY, area: "", spots: ANY };
+
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= 960;
   const [activeSport, setActiveSport] = useState<SportFilter>("ALL");
+  const [search, setSearch] = useState("");
+  const [extra, setExtra] = useState<ExtraFilters>(NO_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const extraCount = [extra.date, extra.skill !== ANY, extra.area.trim(), extra.spots !== ANY].filter(Boolean).length;
+  const isFiltered = Boolean(search.trim()) || extraCount > 0 || activeSport !== "ALL";
+  const clearAll = () => {
+    setSearch("");
+    setExtra(NO_FILTERS);
+    setActiveSport("ALL");
+  };
+  // Typing waits a moment before it asks the server.
+  const [typed, setTyped] = useState({ search: "", area: "" });
+  React.useEffect(() => {
+    const timer = setTimeout(() => setTyped({ search: search.trim(), area: extra.area.trim() }), 300);
+    return () => clearTimeout(timer);
+  }, [search, extra.area]);
+  const filters = React.useMemo<MatchFilters>(
+    () => ({
+      search: typed.search || undefined,
+      area: typed.area || undefined,
+      sport: activeSport === "ALL" ? undefined : (activeSport.toLowerCase() as Sport),
+      date: extra.date ?? undefined,
+      skillLevel: extra.skill === ANY ? undefined : (extra.skill.toLowerCase() as SkillLevel),
+      minOpenSlots: extra.spots === ANY ? undefined : parseInt(extra.spots, 10),
+    }),
+    [typed, activeSport, extra.date, extra.skill, extra.spots],
+  );
   const [matches, setMatches] = useState<MatchSlotItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,45 +129,47 @@ export default function DiscoverScreen() {
     }
   }, [activeSport]);
 
+  const latestLoad = React.useRef(0);
   const loadMatches = React.useCallback(async () => {
+    const order = ++latestLoad.current;
     try {
       if (isMountedRef.current) {
         setIsLoading(true);
         setError(null);
       }
-      const data = await matchService.getMatches();
-      if (isMountedRef.current) {
+      const data = await matchService.getMatches(filters);
+      // A slower answer for an earlier search must not replace this one.
+      if (isMountedRef.current && order === latestLoad.current) {
         setMatches(data || []);
       }
     } catch (err: any) {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && order === latestLoad.current) {
         console.warn("[DiscoverScreen] Failed to load matches:", err);
         setError(
           "Unable to sync match fixtures from server. Please check your connection.",
         );
       }
     } finally {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && order === latestLoad.current) {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [filters]);
 
   useFocusEffect(
     React.useCallback(() => {
       isMountedRef.current = true;
       loadMatches();
-      loadWeather();
       return () => {
         isMountedRef.current = false;
       };
-    }, [loadMatches, loadWeather]),
+    }, [loadMatches]),
   );
-
-  const filteredMatches = matches.filter((m) => {
-    if (activeSport === "ALL") return true;
-    return m.sport.toUpperCase() === activeSport;
-  });
+  useFocusEffect(
+    React.useCallback(() => {
+      loadWeather();
+    }, [loadWeather]),
+  );
 
   const handleMatchPress = (matchId: string) => {
     if (
@@ -135,16 +179,6 @@ export default function DiscoverScreen() {
       document.activeElement.blur();
     }
     router.push(`/match/${matchId}`);
-  };
-
-  const handleNotifications = () => {
-    if (
-      typeof document !== "undefined" &&
-      document.activeElement instanceof HTMLElement
-    ) {
-      document.activeElement.blur();
-    }
-    router.push("/notifications");
   };
 
   const handleProfilePress = () => {
@@ -176,14 +210,7 @@ export default function DiscoverScreen() {
           <View style={ui.actions}>
             <AppearanceButton />
             <GuideButton compact />
-            <Pressable
-              onPress={handleNotifications}
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              style={ui.round}
-            >
-              <Ionicons name="notifications-outline" size={19} color="#FFF" />
-            </Pressable>
+            <NotificationBell style={ui.round} />
             <Pressable
               onPress={handleProfilePress}
               accessibilityRole="button"
@@ -223,8 +250,54 @@ export default function DiscoverScreen() {
           <View style={{ flex: 1, minWidth: 0, gap: 16 }}>
             <View style={ui.headingRow}>
               <Text style={ui.heading}>Matches near you</Text>
-              <Text style={ui.count}>{isLoading ? 'Loading…' : `${filteredMatches.length} ${filteredMatches.length === 1 ? 'fixture' : 'fixtures'}`}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Create a match"
+                onPress={() => router.push("/captain/create-match")}
+                style={[ui.filter, { flexDirection: "row", alignItems: "center", gap: 6 }]}
+              >
+                <Ionicons name="add" size={16} color="#E85D26" />
+                <Text style={ui.filterText}>Create match</Text>
+              </Pressable>
             </View>
+            <Text style={ui.count}>{isLoading ? 'Loading…' : `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`}</Text>
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              label="Search matches"
+              placeholder="Sport, match, team, captain, venue or area"
+            />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showFilters }}
+                onPress={() => setShowFilters((open) => !open)}
+                style={[ui.filter, { flexDirection: "row", gap: 6 }]}
+              >
+                <Ionicons name="options-outline" size={16} color="#E85D26" />
+                <Text style={ui.filterText}>{extraCount ? `Filters (${extraCount})` : "Filters"}</Text>
+              </Pressable>
+              {isFiltered ? (
+                <Pressable accessibilityRole="button" onPress={clearAll} style={ui.filter}>
+                  <Text style={ui.filterText}>Clear all</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            {showFilters ? (
+              <Card>
+                <Text style={ui.filterText}>{extra.date ? dayLabel(extra.date) : "Any day"}</Text>
+                <MonthPicker
+                  value={extra.date}
+                  today={pakistanToday()}
+                  lastDate={addDays(pakistanToday(), 365)}
+                  // Tapping the chosen day again shows every day.
+                  onChange={(date) => setExtra((e) => ({ ...e, date: e.date === date ? null : date }))}
+                />
+                <Choices label="Skill level" options={[ANY, "Beginner", "Intermediate", "Advanced"]} value={extra.skill} onChange={(skill) => setExtra((e) => ({ ...e, skill }))} />
+                <Choices label="Open spots" options={[ANY, "1 or more", "2 or more", "4 or more"]} value={extra.spots} onChange={(spots) => setExtra((e) => ({ ...e, spots }))} />
+                <FormInput label="Area" value={extra.area} placeholder="Gulberg, DHA, Johar Town" onChangeText={(area) => setExtra((e) => ({ ...e, area }))} />
+              </Card>
+            ) : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -250,7 +323,7 @@ export default function DiscoverScreen() {
                 </Pressable>
               ))}
             </ScrollView>
-            {isLoading ? (
+            {isLoading && !matches.length ? (
               <View style={{ gap: 14 }}>
                 <SkeletonCard height={170} />
                 <SkeletonCard height={170} />
@@ -263,20 +336,20 @@ export default function DiscoverScreen() {
                 onAction={loadMatches}
                 iconName="cloud-offline-outline"
               />
-            ) : !filteredMatches.length ? (
+            ) : !matches.length ? (
               <EmptyState
-                title={matches.length ? "No Matches Found" : "No Upcoming Matches"}
+                title={isFiltered ? "No Matches Found" : "No Upcoming Matches"}
                 description={
-                  matches.length
-                    ? "Try another sport filter or show all matches."
+                  isFiltered
+                    ? "No upcoming match fits this search. Try fewer words or another day, or create the match yourself."
                     : "No captain has scheduled a match yet. New matches appear here as soon as they are created."
                 }
-                actionTitle={matches.length ? "Show All Matches" : "Refresh"}
-                onAction={matches.length ? () => setActiveSport("ALL") : loadMatches}
-                iconName={matches.length ? "filter-outline" : "calendar-outline"}
+                actionTitle={isFiltered ? "Clear Search and Filters" : "Refresh"}
+                onAction={isFiltered ? clearAll : loadMatches}
+                iconName={isFiltered ? "filter-outline" : "calendar-outline"}
               />
             ) : (
-              filteredMatches.map((m, index) => (
+              matches.map((m, index) => (
                 <MatchFixtureCard
                   key={m.id}
                   title={m.title}

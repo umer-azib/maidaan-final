@@ -1,5 +1,4 @@
 import { normalizeMatchSchedule } from "../../utils/matchSchedule";
-import { isActiveCapability } from "../../utils/capabilities";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState } from "react";
@@ -14,12 +13,15 @@ import {
   Platform,
 } from "../../components/theme/Primitives";
 
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import { useAuthStore } from "../../store/useAuthStore";
 import { MatchSlotItem } from "../../constants/matches";
 import { matchService } from "../../services/matchService";
+import { profileService } from "../../services/profileService";
 import { teamService } from "../../services/teamService";
+import { slotService } from "../../services/slotService";
+import { dayLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
@@ -106,11 +108,31 @@ const SKILL_METAS: Record<
 const getDefaultSchedule = () =>
   normalizeMatchSchedule("Tonight", "8:30 PM - 10:00 PM");
 
-export default function CreateMatchScreen() {
-  const { currentUser, roles, activeMode, captainProfile } = useAuthStore();
+/** A venue slot the match is played in. The server checks it again when the form is sent. */
+type SlotParams = {
+  bookingId?: string;
+  courtId?: string;
+  startsAt?: string;
+  price?: string;
+  sport?: string;
+  venueName?: string;
+  courtName?: string;
+  location?: string;
+};
 
-  // Determine current effective role
-  const isCaptain = isActiveCapability(roles, activeMode, "TEAM_CAPTAIN");
+export default function CreateMatchScreen() {
+  const params = useLocalSearchParams<SlotParams>();
+  const slot =
+    (params.bookingId || params.courtId) && params.startsAt && !Number.isNaN(Date.parse(params.startsAt)) && params.sport && params.sport in SPORTS_CONFIG
+      ? { ...params, startsAt: params.startsAt, sport: params.sport as Sport, price: Number(params.price) }
+      : null;
+  const { currentUser, roles, captainProfile, addCaptainAccess } = useAuthStore();
+
+  // Players can fill in the form too. They become a captain when they send it.
+  const isCaptain = roles.includes("TEAM_CAPTAIN");
+  const canCreate = isCaptain || roles.includes("PLAYER");
+  const homeRoute = isCaptain ? "/captain/dashboard" : "/(tabs)/discover";
+  const [askToBecomeCaptain, setAskToBecomeCaptain] = useState(false);
 
   // Sourced captain identity strictly from auth store (no fake fallbacks)
   const captainUserId = currentUser?.id ?? captainProfile?.userId;
@@ -122,13 +144,14 @@ export default function CreateMatchScreen() {
   const displayTeamName = captainTeamName || "Team Name Not Set";
 
   // Initial prefill values from captain profile
-  const initialSport: Sport =
+  const initialSport: Sport = slot ? slot.sport :
     captainProfile?.sports && captainProfile.sports.length > 0
       ? captainProfile.sports[0]
       : "football";
 
   const initialSkill: SkillLevel = captainProfile?.skillLevel || "intermediate";
-  const initialArea =
+  const slotDate = slot ? pakistanToday(Date.parse(slot.startsAt)) : null;
+  const initialArea = slot?.location ||
     captainProfile?.primaryLocation?.trim() || "Model Town, Lahore";
 
   // Form State
@@ -139,12 +162,15 @@ export default function CreateMatchScreen() {
   const [format, setFormat] = useState<string>(
     SPORTS_CONFIG[initialSport].defaultFormat,
   );
-  const [date, setDate] = useState<string>(() => getDefaultSchedule().date);
+  const [date, setDate] = useState<string>(() => slotDate ?? getDefaultSchedule().date);
   const [time, setTime] = useState<string>(
-    () => getDefaultSchedule().startTime,
+    () =>
+      slot
+        ? new Date(Date.parse(slot.startsAt) + 5 * 3600_000).toISOString().slice(11, 16)
+        : getDefaultSchedule().startTime,
   );
   const [duration, setDuration] = useState<string>("90 Mins");
-  const [groundName, setGroundName] = useState<string>("");
+  const [groundName, setGroundName] = useState<string>(slot?.venueName ?? "");
   const [area, setArea] = useState<string>(initialArea);
   const [totalSlots, setTotalSlots] = useState<number>(
     SPORTS_CONFIG[initialSport].defaultTotalSlots,
@@ -162,9 +188,10 @@ export default function CreateMatchScreen() {
   // UI / Feedback State
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [createdFixture, setCreatedFixture] = useState<MatchSlotItem | null>(
-    null,
-  );
+  const [createdFixture, setCreatedFixture] = useState<Pick<
+    MatchSlotItem,
+    "id" | "title" | "date" | "time" | "slotsOpen" | "groundName"
+  > | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [weather, setWeather] = useState<WeatherOutlook | null>(null);
   const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
@@ -246,7 +273,7 @@ export default function CreateMatchScreen() {
   // =========================================================================
   // 1. ROLE GUARD: NON-CAPTAIN USER ACCESS
   // =========================================================================
-  if (!isCaptain) {
+  if (!canCreate) {
     return (
       <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
         <ArenaHeader
@@ -260,15 +287,15 @@ export default function CreateMatchScreen() {
             <Ionicons name="lock-closed" size={28} color="#F4A261" />
           </View>
 
-          <ArenaBadge label="CAPTAIN REQUIRED" variant="rust" size="md" />
+          <ArenaBadge label="PLAYER PROFILE REQUIRED" variant="rust" size="md" />
 
           <Text className="text-[#FFFFFF] text-lg font-black uppercase tracking-tight text-center mt-3">
-            Captain Privileges Required
+            Player Profile Required
           </Text>
 
           <Text className="text-[#A0A5AD] text-sm text-center mt-2 max-w-[310px] leading-5">
-            Only Team Captain accounts can schedule matches and open player
-            slots on the Maidaan board.
+            Matches are created from a player account. Set up your player profile
+            first.
           </Text>
 
           <View className="w-full mt-6 space-y-3">
@@ -278,9 +305,9 @@ export default function CreateMatchScreen() {
               onPress={() => router.replace("/(tabs)/discover")}
             />
             <PrimaryButton
-              title="SET UP CAPTAIN PROFILE"
+              title="SET UP PLAYER PROFILE"
               variant="outline"
-              onPress={() => router.replace("/onboarding/captain-setup")}
+              onPress={() => router.replace("/onboarding/player-setup")}
             />
           </View>
         </View>
@@ -352,7 +379,30 @@ export default function CreateMatchScreen() {
     if (!validateForm()) {
       return;
     }
+    if (!isCaptain) {
+      setAskToBecomeCaptain(true);
+      return;
+    }
+    await publishMatch(captainTeamId);
+  };
 
+  const handleBecomeCaptain = async () => {
+    setIsSubmitting(true);
+    try {
+      const access = await profileService.becomeCaptain();
+      addCaptainAccess(access.roles, access.captainProfile);
+      setCaptainTeamId(access.teamId);
+      setAskToBecomeCaptain(false);
+      await publishMatch(access.teamId);
+    } catch (err) {
+      setAskToBecomeCaptain(false);
+      setFormErrors({ submit: (err as Error).message });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const publishMatch = async (teamId: string | null) => {
     setIsSubmitting(true);
     setFormErrors({});
 
@@ -373,8 +423,33 @@ export default function CreateMatchScreen() {
         .filter(Boolean)
         .join("\n");
 
+      if (slot) {
+        const details = {
+          title: title.trim(),
+          format: format.trim() || undefined,
+          skillLevel,
+          totalCapacity: totalSlots,
+          openSlots: slotsOpen,
+          contributionPerPlayer: numericContribution,
+          notes: combinedNotes.slice(0, 300),
+        };
+        const { matchId } = slot.bookingId
+          ? await slotService.addMatch(slot.bookingId, details)
+          : await slotService.reserve({ courtId: slot.courtId!, startsAt: slot.startsAt, price: slot.price }, details);
+        setCreatedFixture({
+          id: matchId!,
+          title: details.title,
+          date: matchDate,
+          time: slotTime(slot.startsAt),
+          slotsOpen,
+          groundName: slot.venueName ?? "",
+        });
+        setShowSuccessModal(true);
+        return;
+      }
+
       const newFixture = await matchService.createMatch({
-        teamId: captainTeamId || undefined,
+        teamId: teamId || undefined,
         sport,
         title: title.trim(),
         format: format.trim() || undefined,
@@ -418,12 +493,12 @@ export default function CreateMatchScreen() {
           title="Schedule Match"
           subtitle="Open Player Slots"
           showBack
-          fallbackRoute="/captain/dashboard"
+          fallbackRoute={homeRoute}
           onBack={() => {
             if (router.canGoBack()) {
               router.back();
             } else {
-              router.replace("/captain/dashboard");
+              router.replace(homeRoute);
             }
           }}
         />
@@ -435,7 +510,7 @@ export default function CreateMatchScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* TOP BANNER: CAPTAIN CREDENTIAL CONTEXT */}
-          <View className="px-4 py-3 bg-[#141518]/25 border-b border-white/[0.08] flex-row items-center justify-between">
+          {isCaptain ? <View className="px-4 py-3 bg-[#141518]/25 border-b border-white/[0.08] flex-row items-center justify-between">
             <View className="flex-row items-center flex-1 pr-2">
               <View className="w-2.5 h-2.5 rounded-full bg-[#E85D26] mr-2" />
               <View>
@@ -448,7 +523,7 @@ export default function CreateMatchScreen() {
               </View>
             </View>
             <ArenaBadge label="CAPTAIN" variant="olive" size="sm" />
-          </View>
+          </View> : null}
 
           {/* MISSING CAPTAIN ID ERROR BANNER */}
           {formErrors.auth ? (
@@ -486,7 +561,7 @@ export default function CreateMatchScreen() {
             </View>
 
             <View className="flex-row space-x-2">
-              {(["football", "cricket", "padel", "badminton"] as Sport[]).map(
+              {(slot ? [slot.sport] : (["football", "cricket", "padel", "badminton"] as Sport[])).map(
                 (s) => {
                   const conf = SPORTS_CONFIG[s];
                   const isSelected = sport === s;
@@ -571,6 +646,26 @@ export default function CreateMatchScreen() {
           {/* ================================================================= */}
           {/* STEP 3: SCHEDULE & TIMING */}
           {/* ================================================================= */}
+          {slot ? (
+            <View className="px-4 mt-6">
+              <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
+                3. Your slot
+              </Text>
+              <View className="bg-[#141518]/25 p-4 rounded-2xl border border-[#E85D26]/40" style={{ gap: 4 }}>
+                <Text className="text-[#FFFFFF] text-sm font-bold">
+                  {slot.venueName}, {slot.courtName}
+                </Text>
+                <Text style={{ color: "#D4D7DC" }} className="text-sm">
+                  {dayLabel(date)}, {slotTime(slot.startsAt)}
+                </Text>
+                <Text className="text-[#A0A5AD] text-xs leading-4">
+                  Rs. {slot.price.toLocaleString("en-PK")} for the whole slot. Pay at venue.{" "}
+                  {slot.bookingId ? "You have already booked it." : "Creating the match books it for you."}
+                </Text>
+              </View>
+            </View>
+          ) : (
+          <>
           <View className="px-4 mt-6">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
               3. Schedule & Duration
@@ -717,13 +812,16 @@ export default function CreateMatchScreen() {
             </View>
           </View>
 
+          </>
+          )}
+
           {/* ================================================================= */}
           {/* STEP 5: SQUAD CAPACITY & OPEN SLOTS */}
           {/* ================================================================= */}
           <View className="px-4 mt-6">
             <View className="flex-row items-center justify-between mb-2">
               <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
-                5. Squad Slots & Vacancy
+                {slot ? 4 : 5}. Squad Slots & Vacancy
               </Text>
               <ArenaBadge
                 label={`${slotsOpen} VACANCIES`}
@@ -862,7 +960,7 @@ export default function CreateMatchScreen() {
           <View className="px-4 mt-6">
             <View className="flex-row items-center justify-between mb-2">
               <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
-                6. Skill Tier Specification
+                {slot ? 5 : 6}. Skill Tier Specification
               </Text>
               <ArenaBadge
                 label={activeSkillConfig.badge}
@@ -910,7 +1008,7 @@ export default function CreateMatchScreen() {
           {/* ================================================================= */}
           <View className="px-4 mt-6">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
-              7. Split & Details
+              {slot ? 6 : 7}. Split & Details
             </Text>
 
             <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] space-y-3">
@@ -1016,6 +1114,41 @@ export default function CreateMatchScreen() {
           </View>
         </ThemedScroll>
 
+        <Modal
+          visible={askToBecomeCaptain}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setAskToBecomeCaptain(false)}
+        >
+          <View className="flex-1 bg-black/80 items-center justify-center p-5">
+            <View
+              accessibilityRole="alert"
+              accessibilityLabel="Become a captain"
+              style={{ backgroundColor: "#141518", gap: 16 }}
+              className="w-full max-w-sm rounded-2xl p-5 border border-white/[0.12]"
+            >
+              <Text className="text-[#FFFFFF] text-lg font-bold">Become a captain?</Text>
+              <Text style={{ color: "#D4D7DC" }} className="text-sm leading-5">
+                Creating a match will make you its captain. You'll manage the
+                team, requests and match details.
+              </Text>
+              <View className="flex-row" style={{ gap: 10 }}>
+                <View className="flex-1">
+                  <PrimaryButton
+                    title="Cancel"
+                    variant="outline"
+                    disabled={isSubmitting}
+                    onPress={() => setAskToBecomeCaptain(false)}
+                  />
+                </View>
+                <View className="flex-1">
+                  <PrimaryButton title="OK" loading={isSubmitting} disabled={isSubmitting} onPress={handleBecomeCaptain} />
+                </View>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         {/* ================================================================= */}
         {/* SUCCESS MODAL */}
         {/* ================================================================= */}
@@ -1025,7 +1158,8 @@ export default function CreateMatchScreen() {
           animationType="fade"
           onRequestClose={() => {
             setShowSuccessModal(false);
-            handleResetForm();
+            if (slot && createdFixture) router.replace(`/match/${createdFixture.id}`);
+            else handleResetForm();
           }}
         >
           <View className="flex-1 bg-[#0C0D0E]/85 items-center justify-center p-5">
@@ -1087,7 +1221,9 @@ export default function CreateMatchScreen() {
                     setShowSuccessModal(false);
                     handleResetForm();
                     if (matchId) {
-                      router.push(`/match/${matchId}`);
+                      // Going back must not return to a form for a slot that is now taken.
+                      if (slot) router.replace(`/match/${matchId}`);
+                      else router.push(`/match/${matchId}`);
                     }
                   }}
                 />
@@ -1102,7 +1238,7 @@ export default function CreateMatchScreen() {
                   }}
                 />
 
-                <Pressable
+                {slot ? null : <Pressable
                   onPress={() => {
                     setShowSuccessModal(false);
                     handleResetForm();
@@ -1112,7 +1248,7 @@ export default function CreateMatchScreen() {
                   <Text className="text-[#FFFFFF] text-xs font-bold uppercase tracking-wider">
                     Create Another
                   </Text>
-                </Pressable>
+                </Pressable>}
               </View>
             </View>
           </View>

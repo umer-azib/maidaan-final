@@ -1,3 +1,4 @@
+import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
@@ -12,6 +13,7 @@ import {
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { useAuthStore } from "../../store/useAuthStore";
@@ -30,9 +32,9 @@ const SPORT_META: Record<
 };
 
 export default function HubDashboardScreen() {
-  const { roles, activeMode, hubOwnerProfile, currentUser } = useAuthStore();
+  const { hubOwnerProfile, currentUser } = useAuthStore();
 
-  const isHubOwner = roles.includes("HUB_OWNER") && activeMode === "HUB_OWNER";
+  const isHubOwner = useRoleScreen("HUB_OWNER");
 
   const [summary, setSummary] = useState<HubDashboardSummary | null>(null);
   const [courts, setCourts] = useState<HubCourt[]>([]);
@@ -42,7 +44,10 @@ export default function HubDashboardScreen() {
 
   const isMountedRef = React.useRef(true);
 
+  // After switching venues, a slower answer for the previous one must not replace it.
+  const latestLoad = React.useRef(0);
   const fetchDashboardData = useCallback(async (isPullToRefresh = false) => {
+    const order = ++latestLoad.current;
     try {
       if (!isPullToRefresh) {
         setLoading(true);
@@ -54,7 +59,7 @@ export default function HubDashboardScreen() {
         hubCourtService.getCourts(),
       ]);
 
-      if (isMountedRef.current) {
+      if (isMountedRef.current && order === latestLoad.current) {
         setSummary(summaryData);
         setCourts(courtsData);
       }
@@ -178,17 +183,22 @@ export default function HubDashboardScreen() {
   return (
     <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
       <ArenaHeader
-        title="Hub Workspace"
-        subtitle="Venue Operations & Facilities"
+        title="My venues"
+        subtitle="Bookings and courts"
         showBack
         fallbackRoute="/(tabs)/profile"
         rightAction={
-          <Pressable
-            onPress={() => router.push("/hub/profile")}
-            className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
-          >
-            <Ionicons name="settings-outline" size={18} color="#A0A5AD" />
-          </Pressable>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <NotificationBell />
+            <Pressable
+              onPress={() => router.push("/hub/profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Venue settings"
+              className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
+            >
+              <Ionicons name="settings-outline" size={18} color="#A0A5AD" />
+            </Pressable>
+          </View>
         }
       />
 

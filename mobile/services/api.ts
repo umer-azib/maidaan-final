@@ -10,6 +10,8 @@ export interface ApiResponse<T = unknown> {
   error?: string;
   /** Which server rule refused the request, for example MATCH_FULL. */
   code?: string;
+  /** The whole error answer, for the few errors that carry a list. */
+  details?: unknown;
   status: number;
 }
 
@@ -159,6 +161,7 @@ class ApiClient {
           status,
           error: errorMsg,
           code: typeof record?.code === 'string' ? record.code : undefined,
+          details: json,
         };
       }
 

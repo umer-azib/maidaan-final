@@ -17,7 +17,7 @@ const LAST_REQUEST: Partial<Record<string, string>> = {
 interface Props {
   matchId: string;
   state: MatchState | null;
-  /** The player area is active, or the account has only player access. */
+  /** The account has the player role. Captains keep it, so they can join other matches. */
   canPlay: boolean;
   onChanged: () => void;
 }
@@ -80,6 +80,18 @@ export function MatchActionBar({ matchId, state, canPlay, onChanged }: Props) {
     }
     if (confirming) {
       const leaving = confirming === "leave";
+      if (!leaving && state.bookingId) {
+        return {
+          note: "Cancel this match? Everyone in it will be told. Do you also want to release the booked slot?",
+          buttons: (
+            <>
+              <PrimaryButton title="Cancel match and release slot" disabled={busy} onPress={() => run(() => matchLifecycleService.cancel(matchId, true))} />
+              <PrimaryButton title="Cancel match, keep my booking" variant="outline" disabled={busy} onPress={() => run(() => matchLifecycleService.cancel(matchId))} />
+              <PrimaryButton title="Keep match" variant="ghost" size="sm" disabled={busy} onPress={() => setConfirming(null)} />
+            </>
+          ),
+        };
+      }
       return {
         note: leaving ? "Leave this match? Your spot opens for someone else." : "Cancel this match? Everyone in it will be told.",
         buttons: row(
@@ -126,7 +138,7 @@ export function MatchActionBar({ matchId, state, canPlay, onChanged }: Props) {
     }
     const last = state.request ? LAST_REQUEST[state.request.status] : undefined;
     if (state.openSlots <= 0) return { note: [last, "This match is full."].filter(Boolean).join(" ") };
-    if (!canPlay) return { note: "Switch to your player profile to request a spot." };
+    if (!canPlay) return { note: "You need a player profile to request a spot." };
     const notes = [
       last,
       state.nextRequestIsSpam ? "You have asked 3 times. The captain may not see another request." : undefined,

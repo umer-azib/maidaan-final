@@ -1,4 +1,4 @@
-import { emitToUsers } from '../socket/socketServer.js';
+import { announceSlots, emitToUsers } from '../socket/socketServer.js';
 import { SupabaseRepo } from '../models/supabaseRepo.js';
 import { MatchInvite, MatchLifecycleRepo } from '../models/matchLifecycleRepo.js';
 
@@ -20,6 +20,8 @@ export function emitMatchEvent(
       console.error('[matchEvents] Squad chat was not prepared:', (error as Error).message));
   }
   emitToUsers(userIds, 'match:event', { type, matchId, ...extra });
+  // The match may be played in a venue slot that shows its open spots.
+  announceSlots({ matchId });
 }
 
 export function emitInviteEvent(type: MatchEventType, invite: MatchInvite): void {

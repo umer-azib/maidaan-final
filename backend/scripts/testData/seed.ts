@@ -1,5 +1,5 @@
 /**
- * Creates the nine test accounts, then tops up slots and matches.
+ * Creates the nine test accounts, then tops up matches.
  * Safe to run again: it never deletes or overwrites anything. See topUp.ts for the rules.
  */
 import http from "node:http";
@@ -65,6 +65,11 @@ async function save(who: AccountKey, next: SeedState) {
   if (error) throw new Error(`${who}: ${error.message}`);
 }
 
+async function markDemo(venueId: string) {
+  const { error } = await supabaseAdmin.from("hub_owner_profiles").update({ is_demo: true }).eq("user_id", venueId);
+  if (error) throw new Error(`Venue ${venueId}: ${error.message}`);
+}
+
 async function main() {
   requireTestProject();
   const logins = readLogins();
@@ -77,8 +82,8 @@ async function main() {
     for (const login of logins) if (await signIn(login, existing)) created++;
     console.log(`Accounts: ${created} created, ${logins.length - created} already there. All 9 can log in.`);
     const ids = Object.fromEntries(Object.entries(accounts).map(([key, account]) => [key, account.id])) as Record<AccountKey, string>;
-    const added = await topUp({ call, ids, state, save, log: console.log });
-    console.log(`Added ${added.slots} slots and ${added.matches} matches. Nothing existing was changed.`);
+    const added = await topUp({ call, ids, state, save, markDemo, log: console.log });
+    console.log(`Added ${added.matches} matches. Nothing existing was changed.`);
   } finally {
     server.closeAllConnections();
     server.close();

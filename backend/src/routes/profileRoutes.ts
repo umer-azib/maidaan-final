@@ -15,6 +15,7 @@ router.get('/me', authenticateSupabaseUser, ProfileController.getMyProfile);
 // Role-protected profile setup/updates (IDOR-protected: strictly req.auth.userId)
 router.put('/player', authenticateSupabaseUser, authorizeRoles('PLAYER'), rejectProfilePrivilegeChanges, ProfileController.updatePlayerProfile);
 router.post('/player/photo', authenticateSupabaseUser, authorizeRoles('PLAYER'), uploadImage('profile-photos'));
+router.post('/become-captain', authenticateSupabaseUser, authorizeRoles('PLAYER'), ProfileController.becomeCaptain);
 router.put('/captain', authenticateSupabaseUser, authorizeRoles('PLAYER', 'TEAM_CAPTAIN'), rejectProfilePrivilegeChanges, ProfileController.updateCaptainProfile);
 router.put('/hub', authenticateSupabaseUser, authorizeRoles('PLAYER', 'HUB_OWNER'), rejectProfilePrivilegeChanges, ProfileController.updateHubOwnerProfile);
 

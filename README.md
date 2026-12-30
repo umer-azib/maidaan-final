@@ -14,7 +14,7 @@ Map data and venue locations © [OpenStreetMap contributors](https://www.openstr
 
 ## Test data
 
-Run in `backend`: `npm run testdata:seed` adds slots for new days and matches whose date has passed. It never deletes
+Run in `backend`: `npm run testdata:seed` adds matches again after their date has passed. It never deletes
 or overwrites anything. `npm run testdata:add-account` creates one more login. Logins stay in a local file that Git ignores.
 
 ## Structure

@@ -1,3 +1,4 @@
+import { announceSlots } from "../socket/socketServer.js";
 import { Request, Response } from "express";
 import crypto from "node:crypto";
 import {
@@ -291,26 +292,32 @@ export const VenueController = {
     );
     return { hub: await ownerVenue(selectedVenue(req)) };
   }),
-  saveSpace: venueHandler(async (req) => ({
-    space: await VenueRepo.saveSpace(
+  saveSpace: venueHandler(async (req) => {
+    const space = await VenueRepo.saveSpace(
       selectedVenue(req),
       parseSpace(req.body, req.auth!.userId),
       req.params.id,
-    ),
-  })),
+    );
+    announceSlots({ venueId: selectedVenue(req) });
+    return { space };
+  }),
   deleteSpace: venueHandler(async (req) => {
     await VenueRepo.deleteSpace(selectedVenue(req), req.params.id);
+    announceSlots({ venueId: selectedVenue(req) });
     return { success: true };
   }),
-  saveSlot: venueHandler(async (req) => ({
-    slot: await VenueRepo.saveSlot(
+  saveSlot: venueHandler(async (req) => {
+    const slot = await VenueRepo.saveSlot(
       selectedVenue(req),
       parseSlot(req.body),
       req.params.id,
-    ),
-  })),
+    );
+    announceSlots({ venueId: selectedVenue(req) });
+    return { slot };
+  }),
   deleteSlot: venueHandler(async (req) => {
     await VenueRepo.deleteSlot(selectedVenue(req), req.params.id);
+    announceSlots({ venueId: selectedVenue(req) });
     return { success: true };
   }),
   /** All venues the signed-in owner runs, for switching between them. */

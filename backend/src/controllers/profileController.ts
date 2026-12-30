@@ -7,6 +7,7 @@ import {
 } from "../models/supabaseRepo.js";
 import { serviceLocation, areaForAddress } from "../config/locations.js";
 import { supabaseAdmin } from "../lib/supabase.js";
+import { refreshInbox } from "../services/inbox.js";
 import { parseSportSkills } from "../utils/sportSkills.js";
 
 const VALID_SPORTS: Sport[] = ["cricket", "badminton", "padel", "football"];
@@ -17,7 +18,73 @@ const VALID_SKILL_LEVELS: SkillLevel[] = [
 ];
 const ALLOWED_PUBLIC_ROLES: Role[] = ["PLAYER", "TEAM_CAPTAIN", "HUB_OWNER"];
 
+const CAPTAIN_REVOKED =
+  "Your captain access was removed. Please contact support.";
+
 export const ProfileController = {
+  /**
+   * POST /api/profile/become-captain
+   * Adds the captain role to a player. They keep their player role.
+   * The team starts with details from the player profile and can be edited later.
+   */
+  async becomeCaptain(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = req.auth!.userId;
+      const [account, player, existing, roles, revoked] = await Promise.all([
+        SupabaseRepo.getProfile(userId),
+        SupabaseRepo.getPlayerProfile(userId),
+        SupabaseRepo.getCaptainProfile(userId),
+        SupabaseRepo.getUserRoles(userId),
+        SupabaseRepo.isRoleRevoked(userId, "TEAM_CAPTAIN"),
+      ]);
+      if (revoked) {
+        res.status(403).json({ error: CAPTAIN_REVOKED });
+        return;
+      }
+      if (!account || !player) {
+        res.status(409).json({ error: "Finish your player profile first." });
+        return;
+      }
+      const alreadyCaptain = roles.includes("TEAM_CAPTAIN");
+      let captain = existing;
+      if (!alreadyCaptain || !captain) {
+        captain = await SupabaseRepo.upsertCaptainProfile({
+          userId,
+          teamName:
+            existing?.team_name ?? `${account.name.trim().split(/\s+/)[0]}'s Team`,
+          sports: existing?.sports ?? player.preferred_sports,
+          skillLevel: existing?.skill_level ?? player.skill_level,
+          primaryLocation:
+            existing?.primary_location ?? (player.primary_location || "Lahore"),
+        });
+      }
+      if (!alreadyCaptain) {
+        await SupabaseRepo.createNotification({
+          userId,
+          type: "CAPTAIN_ACCESS",
+          title: "YOU ARE NOW A CAPTAIN",
+          message: `You can create matches and manage ${captain.team_name}. You are still a player too.`,
+        });
+        refreshInbox([userId]);
+      }
+      const team = await SupabaseRepo.getCaptainTeam(userId);
+      res.status(200).json({
+        roles: await SupabaseRepo.getUserRoles(userId),
+        teamId: team?.id ?? null,
+        captainProfile: {
+          userId,
+          teamName: captain.team_name,
+          sports: captain.sports,
+          skillLevel: captain.skill_level,
+          primaryLocation: captain.primary_location,
+        },
+      });
+    } catch (error) {
+      console.error("[ProfileController.becomeCaptain] Error:", error);
+      res.status(500).json({ error: "Failed to add captain access." });
+    }
+  },
+
   /**
    * Initialize or sync public.profiles row after Supabase Auth signup.
    * Rejects ADMIN role registration attempts.
@@ -397,6 +464,11 @@ export const ProfileController = {
         typeof primaryLocation === "string" && primaryLocation.trim()
           ? primaryLocation.trim()
           : "Lahore";
+
+      if (await SupabaseRepo.isRoleRevoked(userId, "TEAM_CAPTAIN")) {
+        res.status(403).json({ error: CAPTAIN_REVOKED });
+        return;
+      }
 
       // 5. Save captain profile
       const record = await SupabaseRepo.upsertCaptainProfile({

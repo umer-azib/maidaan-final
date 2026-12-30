@@ -2,10 +2,13 @@ import React from "react";
 import { Tabs } from "expo-router";
 import { Ionicons } from "../../components/theme/Icons";
 import { Platform, useWindowDimensions } from "../../components/theme/Primitives";
+import { useInboxStore } from '../../store/useInboxStore';
+import { badgeLabel } from '../../utils/notificationRoute';
 import {useThemeColors} from '../../components/theme/AppearanceControls';
 
 export default function TabsLayout() {
   const colors=useThemeColors();
+  const unreadMessages = useInboxStore((s) => s.unreadMessages);
   const { width } = useWindowDimensions();
   const sidebar = Platform.OS === "web" && width >= 1000;
   return (
@@ -86,6 +89,9 @@ export default function TabsLayout() {
         name="chat"
         options={{
           title: "Chat",
+          tabBarBadge: badgeLabel(unreadMessages),
+          tabBarBadgeStyle: { backgroundColor: "#E85D26", color: "#0C0D0E", fontSize: 11, fontWeight: "800" },
+          tabBarAccessibilityLabel: unreadMessages ? `Chat, ${unreadMessages} unread` : "Chat",
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "chatbubbles" : "chatbubbles-outline"}

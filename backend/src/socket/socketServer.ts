@@ -3,6 +3,7 @@ import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
 import { verifyAuthToken } from '../middleware/auth.js';
 import { SupabaseRepo, ChatMessageOutput } from '../models/supabaseRepo.js';
+import { announceMessage } from '../services/inbox.js';
 
 let io: Server | null = null;
 const userChannel = (userId: string): string => `user:${userId}`;
@@ -288,8 +289,7 @@ export function initSocketServer(httpServer: HttpServer): Server {
             clientMessageId: data.clientMessageId,
           });
 
-          // Broadcast authoritative persisted record to all sockets in room
-          io?.to(roomId).emit('chat:message', persistedMessage);
+          announceMessage(persistedMessage, room.members.map((member) => member.id));
         } catch (err: any) {
           console.error('[Socket.IO chat:send] Persistence failed:', err);
           const error = {
@@ -343,6 +343,11 @@ export function initSocketServer(httpServer: HttpServer): Server {
 export function emitToUsers(userIds: string[], event: string, payload: unknown): void {
   if (!io || userIds.length === 0) return;
   io.to([...new Set(userIds)].map(userChannel)).emit(event, payload);
+}
+
+/** Tells open calendars to reload. It carries ids only, so nobody learns who booked. */
+export function announceSlots(change: { venueId?: string; matchId?: string }): void {
+  io?.emit('slots:changed', change);
 }
 
 /** Stops live messages at once for someone who has left a match. */

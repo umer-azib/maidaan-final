@@ -10,7 +10,14 @@ export type NotificationType =
   | 'MATCH_INVITE_EXPIRED'
   | 'MATCH_PLAYER_LEFT'
   | 'MATCH_CANCELLED'
-  | 'MATCH_COMPLETED';
+  | 'MATCH_COMPLETED'
+  | 'CHAT_MESSAGE'
+  | 'BOOKING_CREATED'
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_CANCELLED'
+  | 'VENUE_APPROVED'
+  | 'VENUE_REJECTED'
+  | 'CAPTAIN_ACCESS';
 
 export interface InAppNotification {
   id: string;
@@ -21,11 +28,32 @@ export interface InAppNotification {
   matchId?: string | null;
   joinRequestId?: string | null;
   inviteId?: string | null;
+  roomId?: string | null;
+  bookingId?: string | null;
+  venueId?: string | null;
+  /** How many chat messages this one notification stands for. */
+  messageCount?: number;
   isRead: boolean;
   createdAt: string;
 }
 
+export interface Inbox {
+  unreadNotifications: number;
+  unreadMessages: number;
+  /** Unread messages for each chat that has any. */
+  rooms: Record<string, number>;
+  /** The newest unread notifications. */
+  recent: InAppNotification[];
+}
+
 export const notificationService = {
+  /** Every unread number, in one background request. */
+  async getInbox(): Promise<Inbox> {
+    const res = await api.load<Inbox>('/api/notifications/inbox', true);
+    if (res.error || !res.data) throw new Error(res.error || 'Failed to load unread counts.');
+    return res.data;
+  },
+
   /**
    * GET /api/notifications
    * Fetch all notifications for current authenticated user.
@@ -49,8 +77,9 @@ export const notificationService = {
    * Mark a specific notification as read.
    */
   async markAsRead(id: string): Promise<InAppNotification> {
-    const res = await api.patch<{ success: boolean; notification: InAppNotification }>(
-      `/api/notifications/${id}/read`
+    const res = await api.request<{ success: boolean; notification: InAppNotification }>(
+      `/api/notifications/${id}/read`,
+      { method: 'PATCH', _loadingRoute: 'background' }
     );
 
     if (res.error || !res.data || !res.data.notification) {
@@ -65,8 +94,9 @@ export const notificationService = {
    * Mark all unread notifications as read.
    */
   async markAllAsRead(): Promise<number> {
-    const res = await api.patch<{ success: boolean; updatedCount: number }>(
-      '/api/notifications/read-all'
+    const res = await api.request<{ success: boolean; updatedCount: number }>(
+      '/api/notifications/read-all',
+      { method: 'PATCH', _loadingRoute: 'background' }
     );
 
     if (res.error || !res.data) {

@@ -1,9 +1,12 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Text, View } from "../theme/Primitives";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { FormInput } from "../ui/FormInput";
 import { useAuthStore } from "../../store/useAuthStore";
 import { venueService } from "../../services/venueService";
+import { VenueSwitcher } from "./VenueSwitcher";
+import { ScheduleEditor } from "./ScheduleEditor";
+import { VenueCalendar } from "./VenueCalendar";
 import {
   Venue,
   SpaceInput,
@@ -49,6 +52,7 @@ const blankSlot: SlotInput = {
 };
 export default function AvailabilityEditor() {
   const [scrollSignal, setScrollSignal] = useState(0);
+  const [calendarKey, setCalendarKey] = useState(0);
   const allowed = useAuthStore((s) => s.roles.includes("HUB_OWNER"));
   const [venue, setVenue] = useState<Venue | null>(null),
     [loading, setLoading] = useState(true),
@@ -65,15 +69,18 @@ export default function AvailabilityEditor() {
       id: string;
       name: string;
     } | null>(null);
+  // After switching venues, a slower answer for the previous one must not replace it.
+  const latest = useRef(0);
   useFocusEffect(
     useCallback(() => {
       let active = true;
       if (!allowed) return;
       setLoading(true);
+      const order = ++latest.current;
       venueService
         .own()
         .then((v) => {
-          if (active) {
+          if (active && order === latest.current) {
             setVenue(v);
             setError(null);
           }
@@ -94,7 +101,10 @@ export default function AvailabilityEditor() {
     setError(null);
     try {
       await fn();
-      setVenue(await venueService.own());
+      const order = ++latest.current;
+      const next = await venueService.own();
+      if (order === latest.current) setVenue(next);
+      setCalendarKey((n) => n + 1);
       setSpace(null);
       setSlot(null);
       setConfirm(null);
@@ -131,16 +141,26 @@ export default function AvailabilityEditor() {
     );
   return (
     <Page title="Playing spaces & slots" scrollSignal={scrollSignal}>
-      <Text style={styles.title}>Publish when you are available.</Text>
+      <VenueSwitcher onChange={() => void run(async () => {})} />
+      <Text style={styles.title}>{venue ? venue.name : "Your calendar"}</Text>
       <Text style={styles.text}>
-        Create each pitch or court, then add dated time slots and a full-slot
-        price. All times are Pakistan time (24-hour).
+        Slots come from your opening hours. Tap a booking or a match to open it.
+        All times are Pakistan time.
       </Text>
       <Notice error={error} />
       {loading ? (
         <Busy />
       ) : venue ? (
         <>
+          <VenueCalendar
+            venueId={venue.id}
+            reloadKey={calendarKey}
+            onPick={({ slot }) =>
+              router.push((slot.bookingId ? `/bookings/${slot.bookingId}` : `/match/${slot.matchId}`) as never)
+            }
+          />
+          <ScheduleEditor key={venue.id + venue.spaces.map((s) => s.id + s.name).join()} onSaved={() => setCalendarKey((n) => n + 1)} />
+          <Text style={styles.title}>Playing spaces</Text>
           <Action
             title="Add playing space"
             disabled={busy || uploading}
@@ -415,7 +435,7 @@ export default function AvailabilityEditor() {
                   onPress={() => editSpace(s)}
                 />
                 <Action
-                  title={`Add slot for ${s.name}`}
+                  title={`Add extra slot for ${s.name}`}
                   disabled={busy || uploading}
                   onPress={() => {
                     setScrollSignal((n) => n + 1);
@@ -436,7 +456,7 @@ export default function AvailabilityEditor() {
                 />
               </View>
               {venue.slots
-                .filter((t) => t.courtId === s.id)
+                .filter((t) => t.courtId === s.id && Date.parse(t.endsAt) > Date.now())
                 .map((t) => (
                   <View key={t.id} style={styles.slotDivider}>
                     <Text style={styles.text}>{slotLabel(t)} PKT</Text>
@@ -491,8 +511,8 @@ export default function AvailabilityEditor() {
                     </View>
                   </View>
                 ))}
-              {!venue.slots.some((t) => t.courtId === s.id) ? (
-                <Text style={styles.text}>No dated availability added.</Text>
+              {!venue.slots.some((t) => t.courtId === s.id && Date.parse(t.endsAt) > Date.now()) ? (
+                <Text style={styles.text}>No extra slots. Your opening hours already make the regular ones.</Text>
               ) : null}
             </Card>
           ))}

@@ -14,6 +14,9 @@ import {
   acceptSafepayEvent,
   acceptJazzcashPayment,
 } from "../payments/sandboxGateways.js";
+import { SlotController } from "./slotController.js";
+import { SlotRepo } from "../models/slotRepo.js";
+import { usesSqlRules } from "../models/matchLifecycleRepo.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { allowsMemoryStores } from "../config/runtime.js";
 
@@ -35,11 +38,18 @@ export const BookingController = {
       bookings,
     })),
   ),
-  details: venueHandler(async (req) => ({
-    booking: publicBooking(
-      await BookingRepo.accessible(req.auth!.userId, req.params.id),
-    ),
-  })),
+  details: venueHandler(async (req) => {
+    const booking = await BookingRepo.accessible(
+      req.auth!.userId,
+      req.params.id,
+    );
+    return {
+      booking: publicBooking(booking),
+      ...(usesSqlRules()
+        ? await SlotRepo.bookingContext(booking, req.auth!.userId)
+        : {}),
+    };
+  }),
   start: venueHandler(async (req) => {
     const { slotId, provider, choice, acceptTerms, slotVersion } =
       req.body || {};
@@ -96,6 +106,7 @@ export const BookingController = {
       checkoutLocks.delete(b.id);
     }
   }),
+  /** Used by the older in-memory tests. The app uses SlotController.cancel. */
   cancel: venueHandler(async (req) => ({
     booking: publicBooking(
       await BookingRepo.cancel(
@@ -228,9 +239,13 @@ bookingRoutes.post(
   authorizeRoles("PLAYER", "TEAM_CAPTAIN"),
   BookingController.start,
 );
+bookingRoutes.post("/reserve", SlotController.reserve);
+bookingRoutes.post("/:id/match", SlotController.addMatch);
 bookingRoutes.get("/:id", BookingController.details);
 bookingRoutes.post("/:id/checkout", BookingController.checkout);
-bookingRoutes.post("/:id/cancel", BookingController.cancel);
+bookingRoutes.post("/:id/cancel", (req, res) =>
+  (usesSqlRules() ? SlotController.cancel : BookingController.cancel)(req, res),
+);
 bookingRoutes.post(
   "/:id/venue-balance",
   authorizeRoles("HUB_OWNER"),

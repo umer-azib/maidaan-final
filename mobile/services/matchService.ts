@@ -19,6 +19,18 @@ export interface CreateMatchPayload {
   schematicMapPosition?: { x: number; y: number };
 }
 
+/** The server applies every filter. */
+export interface MatchFilters {
+  /** Words from the sport, title, team, captain, venue or area. */
+  search?: string;
+  sport?: Sport;
+  area?: string;
+  skillLevel?: SkillLevel;
+  /** YYYY-MM-DD, Pakistan time. */
+  date?: string;
+  minOpenSlots?: number;
+}
+
 export interface BackendMatchRecord {
   id: string;
   captainId: string;
@@ -102,11 +114,7 @@ export const matchService = {
    * GET /api/matches
    * Retrieve discoverable match listings from PostgreSQL.
    */
-  async getMatches(filters?: {
-    sport?: Sport;
-    area?: string;
-    skillLevel?: SkillLevel;
-  }): Promise<MatchSlotItem[]> {
+  async getMatches(filters?: MatchFilters): Promise<MatchSlotItem[]> {
     let endpoint = '/api/matches';
     const queryParams: string[] = [];
 
@@ -114,11 +122,16 @@ export const matchService = {
     if (filters?.area) queryParams.push(`area=${encodeURIComponent(filters.area)}`);
     if (filters?.skillLevel) queryParams.push(`skillLevel=${encodeURIComponent(filters.skillLevel)}`);
 
+    if (filters?.search) queryParams.push(`q=${encodeURIComponent(filters.search)}`);
+    if (filters?.date) queryParams.push(`date=${filters.date}`);
+    if (filters?.minOpenSlots) queryParams.push(`openSlots=${filters.minOpenSlots}`);
+
     if (queryParams.length > 0) {
       endpoint += `?${queryParams.join('&')}`;
     }
 
-    const res = await api.get<{ matches: BackendMatchRecord[] }>(endpoint);
+    // Discover shows its own loading state, so typing never covers the screen.
+    const res = await api.load<{ matches: BackendMatchRecord[] }>(endpoint, true);
 
     if (res.error || !res.data) {
       throw new Error(res.error || 'Failed to retrieve match listings from server.');

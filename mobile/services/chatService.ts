@@ -37,8 +37,8 @@ export const chatService = {
    * GET /api/chat/rooms
    * Fetch all chat rooms for the authenticated user.
    */
-  async getRooms(): Promise<ChatRoom[]> {
-    const res = await api.get<{ rooms: ChatRoom[] }>('/api/chat/rooms');
+  async getRooms(quiet = false): Promise<ChatRoom[]> {
+    const res = await api.load<{ rooms: ChatRoom[] }>('/api/chat/rooms', quiet);
 
     if (res.error || !res.data) {
       throw new Error(res.error || 'Failed to fetch chat rooms.');
@@ -49,6 +49,12 @@ export const chatService = {
     }
 
     return [];
+  },
+
+  /** Tells the server that this user has seen every message in the chat. */
+  async markRead(roomId: string): Promise<void> {
+    const res = await api.request(`/api/chat/rooms/${roomId}/read`, { method: 'POST', body: {}, _loadingRoute: 'background' });
+    if (res.error) throw new Error(res.error);
   },
 
   /**

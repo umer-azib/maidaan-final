@@ -1,3 +1,4 @@
+import { matchesSearch } from '../utils/search.js';
 import { isUpcomingMatch } from '../utils/matchTime.js';
 import crypto from 'crypto';
 import { supabaseAdmin, isServerSupabaseConfigured } from '../lib/supabase.js';
@@ -417,7 +418,14 @@ export type NotificationType =
   | 'MATCH_INVITE_EXPIRED'
   | 'MATCH_PLAYER_LEFT'
   | 'MATCH_CANCELLED'
-  | 'MATCH_COMPLETED';
+  | 'MATCH_COMPLETED'
+  | 'CHAT_MESSAGE'
+  | 'BOOKING_CREATED'
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_CANCELLED'
+  | 'VENUE_APPROVED'
+  | 'VENUE_REJECTED'
+  | 'CAPTAIN_ACCESS';
 
 export class JoinRequestError extends Error {
   constructor(
@@ -451,6 +459,11 @@ export interface NotificationOutput {
   matchId?: string | null;
   joinRequestId?: string | null;
   inviteId?: string | null;
+  roomId?: string | null;
+  bookingId?: string | null;
+  venueId?: string | null;
+  /** How many chat messages this one notification stands for. */
+  messageCount?: number;
   isRead: boolean;
   createdAt: string;
 }
@@ -660,21 +673,36 @@ async function enrichAdminReport(record: ReportDbRecord): Promise<AdminReportOut
 
 // Helper to format output with captain and team metadata
 async function enrichMatch(record: MatchDbRecord): Promise<MatchOutput> {
-  const profile = await SupabaseRepo.getProfile(record.captain_id);
-  const captainProfile = await SupabaseRepo.getCaptainProfile(record.captain_id);
+  const [profile, captainProfile, team] = await Promise.all([
+    SupabaseRepo.getProfile(record.captain_id),
+    SupabaseRepo.getCaptainProfile(record.captain_id),
+    record.team_id ? SupabaseRepo.getTeamById(record.team_id) : null,
+  ]);
+  return toMatchOutput(record, profile?.name, captainProfile?.team_name, team?.name);
+}
 
-  let teamName = 'Squad';
-  if (record.team_id) {
-    const team = await SupabaseRepo.getTeamById(record.team_id);
-    if (team) {
-      teamName = team.name;
-    }
-  }
-  if (teamName === 'Squad') {
-    teamName = captainProfile ? captainProfile.team_name : (profile ? `${profile.name}'s Squad` : 'Squad');
-  }
+/** The same as enrichMatch for a whole list, with three queries instead of three for each match. */
+async function enrichMatches(records: MatchDbRecord[]): Promise<MatchOutput[]> {
+  if (!records.length || isInMemoryTestMode()) return Promise.all(records.map(enrichMatch));
+  const captainIds = [...new Set(records.map((m) => m.captain_id))];
+  const teamIds = [...new Set(records.map((m) => m.team_id).filter(Boolean))];
+  const [profiles, captains, teams] = await Promise.all([
+    supabaseAdmin.from('profiles').select('id, name').in('id', captainIds),
+    supabaseAdmin.from('captain_profiles').select('user_id, team_name').in('user_id', captainIds),
+    supabaseAdmin.from('teams').select('id, name').in('id', teamIds),
+  ]);
+  const failed = profiles.error || captains.error || teams.error;
+  if (failed) throw new Error(failed.message);
+  const names = new Map((profiles.data || []).map((p) => [p.id, p.name as string]));
+  const captainTeams = new Map((captains.data || []).map((c) => [c.user_id, c.team_name as string]));
+  const teamNames = new Map((teams.data || []).map((t) => [t.id, t.name as string]));
+  return records.map((m) =>
+    toMatchOutput(m, names.get(m.captain_id), captainTeams.get(m.captain_id), m.team_id ? teamNames.get(m.team_id) : undefined));
+}
 
-  const captainName = profile ? profile.name : 'Match Host';
+function toMatchOutput(record: MatchDbRecord, name?: string, captainTeam?: string, team?: string): MatchOutput {
+  const teamName = team || captainTeam || (name ? `${name}'s Squad` : 'Squad');
+  const captainName = name ?? 'Match Host';
 
   return {
     id: record.id,
@@ -842,6 +870,15 @@ export const SupabaseRepo = {
   async hasRole(userId: string, role: Role): Promise<boolean> {
     const roles = await this.getUserRoles(userId);
     return roles.includes(role);
+  },
+
+  /** True when an admin took this role away. Setup screens must not bring it back. */
+  async isRoleRevoked(userId: string, role: Role): Promise<boolean> {
+    if (isInMemoryTestMode() || !isValidUuid(userId)) return false;
+    const { data, error } = await supabaseAdmin
+      .from('user_roles').select('status').eq('user_id', userId).eq('role', role).maybeSingle();
+    if (error) throw new Error(error.message || 'Failed to load account capabilities.');
+    return data?.status === 'REVOKED';
   },
 
   async addRole(userId: string, role: Role): Promise<void> {
@@ -1476,22 +1513,38 @@ export const SupabaseRepo = {
     sport?: Sport;
     area?: string;
     skillLevel?: SkillLevel;
+    /** YYYY-MM-DD, Pakistan time. */
+    date?: string;
+    minOpenSlots?: number;
+    /** Words from the sport, title, team, captain, venue or area. */
+    search?: string;
   }): Promise<MatchOutput[]> {
-    const suspended = await this.suspendedIds();
+    const search = (found: MatchOutput[]) =>
+      filters?.search
+        ? found.filter((m) => matchesSearch([m.sport, m.title, m.format, m.teamName, m.captainName, m.venueName, m.area], filters.search!))
+        : found;
     const isTestMode = isInMemoryTestMode();
     if (!isTestMode && !isServerSupabaseConfigured) {
       throw new Error('Supabase live configuration is required in non-test mode.');
     }
     const useMemoryStore = isTestMode;
+    const suspendedIds = this.suspendedIds();
 
     if (!useMemoryStore) {
       let query = supabaseAdmin
         .from('matches')
         .select('*')
         .in('status', ['OPEN', 'UPCOMING', 'FULL'])
+        .gte('date', new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10))
         .order('date', { ascending: true })
         .order('start_time', { ascending: true });
 
+      if (filters?.date) {
+        query = query.eq('date', filters.date);
+      }
+      if (filters?.minOpenSlots) {
+        query = query.gte('open_slots', filters.minOpenSlots);
+      }
       if (filters?.sport) {
         query = query.eq('sport', filters.sport);
       }
@@ -1502,16 +1555,17 @@ export const SupabaseRepo = {
         query = query.ilike('area', `%${filters.area}%`);
       }
 
-      const { data, error } = await query;
+      const [{ data, error }, suspended] = await Promise.all([query, suspendedIds]);
       if (error) {
         throw new Error(error.message || 'Failed to retrieve matches from Supabase database.');
       }
       if (data) {
-        return Promise.all(data.filter((m: MatchDbRecord) => isUpcomingMatch(m.date, m.start_time) && !suspended.has(m.captain_id)).map((m: MatchDbRecord) => enrichMatch(m)));
+        return search(await enrichMatches(data.filter((m: MatchDbRecord) => isUpcomingMatch(m.date, m.start_time) && !suspended.has(m.captain_id))));
       }
       return [];
     }
 
+    const suspended = await suspendedIds;
     let records = Array.from(memoryMatches.values()).filter((m) =>
       ['OPEN', 'UPCOMING', 'FULL'].includes(m.status) && isUpcomingMatch(m.date, m.start_time) && !suspended.has(m.captain_id));
     if (filters?.sport) {
@@ -1524,8 +1578,11 @@ export const SupabaseRepo = {
       records = records.filter((m) => m.area.toLowerCase().includes(filters.area!.toLowerCase()));
     }
 
+    if (filters?.date) records = records.filter((m) => m.date === filters.date);
+    if (filters?.minOpenSlots) records = records.filter((m) => m.open_slots >= filters.minOpenSlots!);
+
     records.sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
-    return Promise.all(records.map(enrichMatch));
+    return search(await Promise.all(records.map(enrichMatch)));
   },
 
   async getMatchById(id: string): Promise<MatchOutput | null> {
@@ -1582,7 +1639,7 @@ export const SupabaseRepo = {
         throw new Error(error.message || 'Failed to query captain matches from Supabase database.');
       }
       if (data) {
-        return Promise.all(data.map((m: MatchDbRecord) => enrichMatch(m)));
+        return enrichMatches(data);
       }
       return [];
     }
@@ -2343,6 +2400,10 @@ export const SupabaseRepo = {
             matchId: d.match_id,
             joinRequestId: d.join_request_id,
             inviteId: d.invite_id,
+            roomId: d.room_id,
+            bookingId: d.booking_id,
+            venueId: d.venue_id,
+            messageCount: d.message_count,
             isRead: d.is_read,
             createdAt: d.created_at,
           }));
@@ -2538,11 +2599,19 @@ export const SupabaseRepo = {
         return null;
       }
 
-      // 2. Fetch members
-      const { data: memberRows, error: memberError } = await supabaseAdmin
-        .from('chat_room_members')
-        .select('user_id, profiles(id, name, role)')
-        .eq('room_id', roomId);
+      // 2. Members, the latest message and the match title do not depend on each other
+      const [{ data: memberRows, error: memberError }, { data: latestMsgs }, { data: match }] = await Promise.all([
+        supabaseAdmin.from('chat_room_members').select('user_id, profiles(id, name, role)').eq('room_id', roomId),
+        supabaseAdmin
+          .from('chat_messages')
+          .select('body, created_at')
+          .eq('room_id', roomId)
+          .order('created_at', { ascending: false })
+          .limit(1),
+        room.match_id
+          ? supabaseAdmin.from('matches').select('title').eq('id', room.match_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
 
       if (memberError) {
         throw new Error(memberError.message || 'Failed to load room members.');
@@ -2554,21 +2623,12 @@ export const SupabaseRepo = {
         role: m.profiles?.role,
       }));
 
-      // 3. Fetch latest message
-      const { data: latestMsgs } = await supabaseAdmin
-        .from('chat_messages')
-        .select('body, created_at')
-        .eq('room_id', roomId)
-        .order('created_at', { ascending: false })
-        .limit(1);
-
       const latestMsg = latestMsgs && latestMsgs.length > 0 ? latestMsgs[0] : null;
 
-      // 4. Derive title
+      // 3. Derive title
       let title = 'Chat Room';
       if (room.type === 'GROUP' && room.match_id) {
-        const match = await this.getMatchById(room.match_id);
-        title = match ? match.title : 'Match Squad';
+        title = match?.title || 'Match Squad';
       } else {
         const other = members.find((m) => m.id !== viewerUserId) || members[0];
         title = other ? other.name : 'Direct Chat';
@@ -2652,11 +2712,8 @@ export const SupabaseRepo = {
         return [];
       }
 
-      const rooms: ChatRoomOutput[] = [];
-      for (const row of memberRows) {
-        const enriched = await this.getChatRoomById(row.room_id, userId);
-        if (enriched) rooms.push(enriched);
-      }
+      const rooms = (await Promise.all(memberRows.map((row) => this.getChatRoomById(row.room_id, userId))))
+        .filter((room): room is ChatRoomOutput => room !== null);
 
       rooms.sort((a, b) => {
         const tA = a.lastMessageAt || a.createdAt;

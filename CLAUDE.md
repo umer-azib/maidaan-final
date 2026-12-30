@@ -4,7 +4,7 @@
 
 - Never delete, reset or overwrite the seeded data: the 9 test accounts and their profiles, teams, venues, courts, slots and matches. This includes edits the owner makes in the app.
 - `npm run testdata:cleanup` is switched off on purpose. Do not restore it or write another script that removes this data.
-- `npm run testdata:seed` only tops up: slots for new days, and a match again after its date has passed. Keep it that way (`backend/tests/testDataTopUp.test.ts`).
+- `npm run testdata:seed` only tops up: a match again after its date has passed. Slots come from each venue's weekly opening hours. Keep it that way (`backend/tests/testDataTopUp.test.ts`).
 - When a live check needs its own data, create throwaway items and remove only those.
 
 ## Project rules

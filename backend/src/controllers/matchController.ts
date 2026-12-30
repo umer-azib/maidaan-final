@@ -1,3 +1,5 @@
+import { parseMatchDetails } from '../utils/matchDetails.js';
+import { announceSlots } from '../socket/socketServer.js';
 import { validateFutureSchedule } from '../utils/schedule.js';
 import { Request, Response } from 'express';
 import { SupabaseRepo, Sport, SkillLevel } from '../models/supabaseRepo.js';
@@ -24,17 +26,10 @@ export const MatchController = {
       const captainId = req.auth.userId;
       const {
         sport,
-        title,
-        format,
         date,
         startTime,
         venueName,
         area,
-        skillLevel,
-        totalCapacity,
-        openSlots,
-        contributionPerPlayer,
-        notes,
         mapPosition,
         schematicMapPosition,
       } = req.body;
@@ -47,11 +42,10 @@ export const MatchController = {
         return;
       }
 
-      // 2. Validate title (4 to 100 chars)
-      if (!title || typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 100) {
-        res.status(400).json({
-          error: 'Match title is required and must be between 4 and 100 characters.',
-        });
+      // 2. Validate the match details
+      const parsed = parseMatchDetails(req.body);
+      if ('error' in parsed) {
+        res.status(400).json({ error: parsed.error });
         return;
       }
 
@@ -66,32 +60,7 @@ export const MatchController = {
         return;
       }
 
-      // 4. Validate skill level
-      if (!skillLevel || !VALID_SKILL_LEVELS.includes(skillLevel as SkillLevel)) {
-        res.status(400).json({
-          error: `Invalid skill level. Allowed: ${VALID_SKILL_LEVELS.join(', ')}.`,
-        });
-        return;
-      }
-
-      // 5. Validate capacity constraints
-      const capacityNum = Number(totalCapacity);
-      if (!Number.isInteger(capacityNum) || capacityNum < 2 || capacityNum > 30) {
-        res.status(400).json({
-          error: 'Total capacity must be a number between 2 and 30.',
-        });
-        return;
-      }
-
-      const slotsNum = Number(openSlots);
-      if (!Number.isInteger(slotsNum) || slotsNum < 0 || slotsNum >= capacityNum) {
-        res.status(400).json({
-          error: 'Open slots must be fewer than the total, because the captain takes one place.',
-        });
-        return;
-      }
-
-      // 6. Validate date and time
+      // 4. Validate date and time
       if (!date || typeof date !== 'string' || !date.trim()) {
         res.status(400).json({ error: 'Match date is required.' });
         return;
@@ -105,24 +74,7 @@ export const MatchController = {
       const scheduleError = validateFutureSchedule(date, startTime);
       if (scheduleError) { res.status(400).json({error: scheduleError}); return; }
 
-      // 7. Validate contributionPerPlayer (informational only)
-      let parsedContribution: number | null = null;
-      if (contributionPerPlayer !== undefined && contributionPerPlayer !== null && contributionPerPlayer !== '') {
-        const num = Number(contributionPerPlayer);
-        if (isNaN(num) || num < 0) {
-          res.status(400).json({ error: 'Contribution per player must be a non-negative number.' });
-          return;
-        }
-        parsedContribution = num;
-      }
-
-      // 8. Validate notes
-      if (notes && typeof notes === 'string' && notes.length > 300) {
-        res.status(400).json({ error: 'Notes cannot exceed 300 characters.' });
-        return;
-      }
-
-      // 9. Validate schematic map position
+      // 5. Validate schematic map position
       const pos = schematicMapPosition || mapPosition;
       let normalizedPos: { x: number; y: number } | undefined = undefined;
       if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
@@ -150,17 +102,17 @@ export const MatchController = {
         captainId,
         teamId: validatedTeamId,
         sport: sport as Sport,
-        title: title.trim(),
-        format: format ? format.trim() : undefined,
+        title: parsed.details.title,
+        format: parsed.details.format || undefined,
         date: date.trim(),
         startTime: startTime.trim(),
         venueName: venueName.trim(),
         area: area.trim(),
-        skillLevel: skillLevel as SkillLevel,
-        totalCapacity: capacityNum,
-        openSlots: slotsNum,
-        contributionPerPlayer: parsedContribution,
-        notes: notes ? notes.trim() : undefined,
+        skillLevel: parsed.details.skillLevel,
+        totalCapacity: parsed.details.totalCapacity,
+        openSlots: parsed.details.openSlots,
+        contributionPerPlayer: parsed.details.contributionPerPlayer,
+        notes: parsed.details.notes || undefined,
         mapPosition: normalizedPos,
       });
 
@@ -190,6 +142,29 @@ export const MatchController = {
       }
       if (skillLevel && VALID_SKILL_LEVELS.includes(skillLevel)) {
         filters.skillLevel = skillLevel;
+      }
+      const { q, date, openSlots } = req.query;
+      if (q !== undefined) {
+        if (typeof q !== 'string' || q.length > 100) {
+          res.status(400).json({ error: 'Search with at most 100 characters.' });
+          return;
+        }
+        filters.search = q.trim();
+      }
+      if (date !== undefined) {
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+          res.status(400).json({ error: 'Use YYYY-MM-DD for the date.' });
+          return;
+        }
+        filters.date = date;
+      }
+      if (openSlots !== undefined) {
+        const spots = Number(openSlots);
+        if (!Number.isInteger(spots) || spots < 0 || spots > 30) {
+          res.status(400).json({ error: 'Open spots must be a number from 0 to 30.' });
+          return;
+        }
+        filters.minOpenSlots = spots;
       }
 
       const matches = await SupabaseRepo.getMatches(filters);
@@ -280,6 +255,7 @@ export const MatchController = {
       }
 
       const match = await SupabaseRepo.updateMatchRecruitment(matchId, captainId, openSlotsNumber);
+      announceSlots({ matchId });
       res.status(200).json({
         match,
         message: openSlotsNumber === 0 ? 'Recruitment closed.' : `Recruitment updated to ${openSlotsNumber} open slot(s).`,

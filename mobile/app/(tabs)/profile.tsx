@@ -14,6 +14,7 @@ import {
 } from "../../services/matchLifecycleService";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import { useAuthStore } from "../../store/useAuthStore";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import {GuideButton} from '../../components/guide/AppGuide';
@@ -153,7 +154,7 @@ export default function ProfileScreen() {
           }}
           showsVerticalScrollIndicator={false}
         >
-          {ownsVenues || adminEntry ? null : bookingEntry}
+          {bookingEntry}
           {adminEntry}
           <View className="bg-[#141518]/25 rounded-2xl p-5 border border-white/[0.08] shadow-md mb-6">
             <View className="flex-row items-center">
@@ -286,14 +287,7 @@ export default function ProfileScreen() {
           Player Profile
         </Text>
 
-        <Pressable
-          onPress={() => router.push("/notifications")}
-          accessibilityRole="button"
-          accessibilityLabel="Notifications"
-          className="w-10 h-10 rounded-full bg-[#1B1D22] border border-white/[0.08] items-center justify-center active:bg-[#22252B]"
-        >
-          <Ionicons name="notifications-outline" size={18} color="#FFFFFF" />
-        </Pressable>
+        <NotificationBell />
       </View>
 
       <ArtworkScrollView

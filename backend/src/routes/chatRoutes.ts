@@ -22,4 +22,7 @@ router.get('/rooms/:roomId/messages', ChatController.getRoomMessages);
 // POST /api/chat/rooms/:roomId/messages — Send message to a room
 router.post('/rooms/:roomId/messages', ChatController.sendMessage);
 
+// POST /api/chat/rooms/:roomId/read — Mark every message in a room as read
+router.post('/rooms/:roomId/read', ChatController.markRead);
+
 export default router;

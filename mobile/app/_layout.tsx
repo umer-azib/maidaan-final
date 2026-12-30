@@ -12,6 +12,7 @@ import { supabase } from "../lib/supabase";
 import {AppGuide} from '../components/guide/AppGuide';
 import {AppearanceSync,useThemeColors} from '../components/theme/AppearanceControls';
 import {InvitePopup} from '../components/invites/InvitePopup';
+import {InboxBanner} from '../components/notifications/InboxBanner';
 import {ScreenLoading} from '../components/ui/ScreenLoading';
 
 // Disable experimental native screen transitions in Expo Go to avoid makeMutable crash
@@ -85,6 +86,7 @@ export default function RootLayout() {
         }}
       />
       <AppGuide />
+      <InboxBanner />
       <InvitePopup />
       <ScreenLoading />
       </View>

@@ -76,13 +76,22 @@ export const venues: VenueContent[] = [
   { owner: "owner2", name: "Lahore Railway Cricket Grounds", osm: "way/618368082", latitude: 31.57159, longitude: 74.34298, address: "Jacob Road, Muhammad Nagar, Lahore", areaId: "garhi-shahu", courts: [cricket] },
   { owner: "owner2", name: "Punjab Stadium", osm: "way/27736338", latitude: 31.51079, longitude: 74.33196, address: "Off Ferozepur Road, Lahore", areaId: "ferozepur-road", courts: [football] },
 ];
+const COURT_NAMES: Record<Sport, (n: number) => string> = {
+  cricket: (n) => `Cricket Net ${n}`,
+  football: (n) => `Football Turf ${n}`,
+  padel: (n) => `Padel Court ${String.fromCharCode(64 + n)}`,
+  badminton: (n) => `Badminton Court ${n}`,
+};
+/** Courts are numbered for each sport, for example "Padel Court A" and "Padel Court B". */
+export const namedCourts = (venue: VenueContent) =>
+  venue.courts.map((court, index) => ({
+    ...court,
+    name: COURT_NAMES[court.sport](venue.courts.slice(0, index + 1).filter((item) => item.sport === court.sport).length),
+  }));
 export const venueDescription = (venue: VenueContent) =>
-  `Sample data for testing. The courts, slots, prices and opening hours shown here are made up and do not come from this venue, which is not a Maidaan partner. Sample opening hours: 7:00 AM to 11:00 PM, every day. Name and map position: © OpenStreetMap contributors (${venue.osm}).`;
-/** Sample slots, repeated for each of the next SLOT_DAYS days. */
-export const slotTimes = [["17:00", "18:30"], ["19:00", "20:30"]] as const;
-export const SLOT_DAYS = 7;
-/** Marks the courts that receive sample slots. */
-export const SAMPLE_AREA = "Sample data for testing";
+  `Name and map position: © OpenStreetMap contributors (${venue.osm}).`;
+/** Slots come from the weekly opening hours, so the seed only sets each court's length and price. */
+export const SLOT_MINUTES = 90;
 
 export interface MatchContent {
   captain: "captain1" | "captain2";

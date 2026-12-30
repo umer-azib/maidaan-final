@@ -26,6 +26,12 @@ export interface MatchEvent {
   playerId?: string;
 }
 
+/** Which calendar to reload. It never says who booked. */
+export interface SlotsChange {
+  venueId?: string;
+  matchId?: string;
+}
+
 export type RoomConnectionState = "joining" | "joined" | "failed" | "retrying";
 
 import { getBaseUrl } from "./api";
@@ -46,6 +52,8 @@ class SocketService {
     new Set();
   private typingListeners: Set<(data: TypingEventData) => void> = new Set();
   private matchEventListeners: Set<(event: MatchEvent) => void> = new Set();
+  private slotListeners: Set<(change?: SlotsChange) => void> = new Set();
+  private inboxListeners: Set<() => void> = new Set();
   private isConnecting: boolean = false;
   private roomStateListeners = new Set<
     (roomId: string, state: RoomConnectionState) => void
@@ -120,6 +128,8 @@ class SocketService {
 
       this.socket.on("connect", () => {
         this.notifyConnectionState(true);
+        // Changes sent while offline are not replayed.
+        this.slotListeners.forEach((listener) => listener());
 
         // Re-join active channels on initial connection or reconnect
         this.joinedRooms.forEach((roomId) => {
@@ -150,6 +160,14 @@ class SocketService {
 
       this.socket.on("match:event", (event: MatchEvent) => {
         this.matchEventListeners.forEach((listener) => listener(event));
+      });
+
+      this.socket.on("slots:changed", (change: SlotsChange) => {
+        this.slotListeners.forEach((listener) => listener(change));
+      });
+
+      this.socket.on("inbox:changed", () => {
+        this.inboxListeners.forEach((listener) => listener());
       });
 
       this.socket.on("chat:typing", (data: TypingEventData) => {
@@ -336,6 +354,22 @@ class SocketService {
     this.matchEventListeners.add(callback);
     return () => {
       this.matchEventListeners.delete(callback);
+    };
+  }
+
+  /** Runs when venue slots changed. Without a change, reload whatever is shown. */
+  onSlotsChange(callback: (change?: SlotsChange) => void): () => void {
+    this.slotListeners.add(callback);
+    return () => {
+      this.slotListeners.delete(callback);
+    };
+  }
+
+  /** Runs when this user's unread numbers changed, on this device or another one. */
+  onInboxChange(callback: () => void): () => void {
+    this.inboxListeners.add(callback);
+    return () => {
+      this.inboxListeners.delete(callback);
     };
   }
 

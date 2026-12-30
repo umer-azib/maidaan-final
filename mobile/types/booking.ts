@@ -1,3 +1,4 @@
+import type { Sport } from "./index";
 export interface Booking {
   id: string;
   slot_id: string;
@@ -9,7 +10,7 @@ export interface Booking {
   starts_at: string;
   ends_at: string;
   status: "PAYMENT_PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED";
-  provider: "safepay" | "jazzcash";
+  provider: "safepay" | "jazzcash" | "venue";
   payment_choice: "FULL" | "ADVANCE";
   total_minor: number;
   advance_minor: number;
@@ -27,6 +28,19 @@ export interface Booking {
   cancellation_reason?: string;
   created_at: string;
 }
+/** A booking with the match played in it. Only the venue owner gets the customer's name. */
+export interface BookingDetails {
+  booking: Booking;
+  sport: Sport | null;
+  matchId: string | null;
+  demoListing?: boolean;
+  customerName: string | null;
+}
+export const isPaidAtVenue = (booking: Booking): boolean =>
+  booking.provider === "venue";
+export const isUpcoming = (booking: Booking): boolean =>
+  ["PAYMENT_PENDING", "CONFIRMED"].includes(booking.status) &&
+  Date.parse(booking.ends_at) > Date.now();
 export function pkr(minor: number) {
   return `PKR ${(minor / 100).toLocaleString("en-PK", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }

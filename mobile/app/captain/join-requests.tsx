@@ -1,4 +1,4 @@
-import { isActiveCapability } from "../../utils/capabilities";
+import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useMemo, useCallback } from "react";
@@ -35,10 +35,10 @@ export default function JoinRequestsScreen() {
   const { matchId: routeMatchId } = useLocalSearchParams<{
     matchId?: string;
   }>();
-  const { currentUser, roles, activeMode, captainProfile } = useAuthStore();
+  const { currentUser, captainProfile } = useAuthStore();
 
   // Role resolution
-  const isCaptain = isActiveCapability(roles, activeMode, "TEAM_CAPTAIN");
+  const isCaptain = useRoleScreen("TEAM_CAPTAIN");
 
   // Filter tab state
   const [activeFilter, setActiveFilter] = useState<RequestFilter>("pending");

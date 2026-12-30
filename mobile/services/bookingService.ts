@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { responseData } from "./venueService";
-import { Booking } from "../types/booking";
+import { Booking, BookingDetails } from "../types/booking";
 export const bookingService = {
   async gateways() {
     return responseData(
@@ -33,10 +33,10 @@ export const bookingService = {
       ),
     );
   },
-  async details(id: string) {
+  async details(id: string, quiet = false) {
     return responseData(
-      await api.get<{ booking: Booking }>(`/api/bookings/${id}`),
-    ).booking;
+      await api.load<BookingDetails>(`/api/bookings/${id}`, quiet),
+    );
   },
   async list(scope: "customer" | "owner" | "refunds") {
     const path =
@@ -47,10 +47,12 @@ export const bookingService = {
           : "/api/bookings";
     return responseData(await api.get<{ bookings: Booking[] }>(path)).bookings;
   },
-  async cancel(id: string, reason: string) {
+  /** The server refuses while the slot still has a match, unless `cancelMatch` is true. */
+  async cancel(id: string, reason: string, cancelMatch: boolean) {
     return responseData(
       await api.post<{ booking: Booking }>(`/api/bookings/${id}/cancel`, {
-        reason,
+        reason: reason.trim() || null,
+        cancelMatch,
       }),
     ).booking;
   },

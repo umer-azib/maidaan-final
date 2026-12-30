@@ -29,7 +29,7 @@ export function getAppDataMode(): AppDataMode {
 
 export const isProduction = (): boolean => getAppDataMode() === 'production';
 export const isDevelopment = (): boolean => getAppDataMode() === 'development';
-export const isDemo = (): boolean => getAppDataMode() === 'demo';
+export const demoListing = (): boolean => getAppDataMode() === 'demo';
 export const isTest = (): boolean => getAppDataMode() === 'test';
 
 /**

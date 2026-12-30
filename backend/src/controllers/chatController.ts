@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { SupabaseRepo } from '../models/supabaseRepo.js';
-import { emitRoomMessage } from '../socket/socketServer.js';
+import { announceMessage, markChatRead, refreshInbox } from '../services/inbox.js';
 
 export const ChatController = {
   /**
@@ -154,6 +154,26 @@ export const ChatController = {
   },
 
   /**
+   * POST /api/chat/rooms/:roomId/read
+   * The signed-in member has seen every message in this chat.
+   */
+  async markRead(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = req.auth!.userId;
+      if (!(await markChatRead(req.params.roomId, userId))) {
+        res.status(404).json({ error: 'Chat room not found.' });
+        return;
+      }
+      // The user's other devices clear their numbers too.
+      refreshInbox([userId]);
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error('[ChatController.markRead] Internal error:', err?.message);
+      res.status(500).json({ error: 'Internal server error while updating this chat.' });
+    }
+  },
+
+  /**
    * POST /api/chat/rooms/:roomId/messages
    * Post a new text message to a chat room. Requires authenticated membership.
    */
@@ -226,8 +246,7 @@ export const ChatController = {
         clientMessageId: req.body?.clientMessageId,
       });
 
-      // Realtime Broadcast: Emit persisted message to authorized room subscribers
-      emitRoomMessage(roomId, message);
+      announceMessage(message, room.members.map((member) => member.id));
 
       res.status(201).json({ message });
     } catch (err: any) {

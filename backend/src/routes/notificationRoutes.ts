@@ -10,6 +10,9 @@ router.use(authenticateSupabaseUser);
 // GET /api/notifications — Retrieve in-app notifications for authenticated user
 router.get('/', NotificationController.getNotifications);
 
+// GET /api/notifications/inbox — Unread numbers and the newest unread notifications
+router.get('/inbox', NotificationController.getInbox);
+
 // PATCH /api/notifications/read-all — Mark all notifications as read
 router.patch('/read-all', NotificationController.markAllAsRead);
 

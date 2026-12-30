@@ -15,6 +15,9 @@ import { ArenaHeader } from "../components/ui/ArenaHeader";
 import { ArenaBadge } from "../components/ui/ArenaBadge";
 import { useMatchEvents } from "../utils/useMatchEvents";
 import { useInviteStore } from "../store/useInviteStore";
+import { useInboxStore } from "../store/useInboxStore";
+import { notificationRoute } from "../utils/notificationRoute";
+import { BrowserAlertsCard } from "../components/notifications/BrowserAlertsCard";
 import {
   notificationService,
   InAppNotification,
@@ -31,7 +34,7 @@ const REQUEST_TYPES: NotificationType[] = [
   "MATCH_INVITE_EXPIRED",
 ];
 
-type NotificationFilter = "ALL" | "REQUESTS" | "MATCHES";
+type NotificationFilter = "ALL" | "REQUESTS" | "MATCHES" | "MESSAGES";
 
 const formatTimestamp = (dateStr: string): string => {
   try {
@@ -58,6 +61,17 @@ const getNotificationKicker = (type: NotificationType | string): string => {
     case "MATCH_INVITE_EXPIRED":
     case "MATCH_PLAYER_LEFT":
       return "Your match";
+    case "CHAT_MESSAGE":
+      return "Chat";
+    case "BOOKING_CREATED":
+    case "BOOKING_CONFIRMED":
+    case "BOOKING_CANCELLED":
+      return "Booking";
+    case "VENUE_APPROVED":
+    case "VENUE_REJECTED":
+      return "Your venue";
+    case "CAPTAIN_ACCESS":
+      return "Your account";
     default:
       return "Match update";
   }
@@ -67,6 +81,11 @@ const getNotificationIcon = (type: NotificationType | string) => {
   switch (type) {
     case "JOIN_REQUEST_RECEIVED":
       return <Ionicons name="person-add" size={18} color="#3D4438" />;
+    case "CHAT_MESSAGE":
+      return <Ionicons name="chatbubbles" size={18} color="#E85D26" />;
+    case "BOOKING_CREATED":
+    case "BOOKING_CONFIRMED":
+      return <Ionicons name="calendar" size={18} color="#E85D26" />;
     case "MATCH_INVITE":
       return <Ionicons name="mail-open" size={18} color="#E85D26" />;
     case "MATCH_INVITE_EXPIRED":
@@ -79,6 +98,8 @@ const getNotificationIcon = (type: NotificationType | string) => {
     case "MATCH_INVITE_DECLINED":
     case "MATCH_PLAYER_LEFT":
     case "MATCH_CANCELLED":
+    case "BOOKING_CANCELLED":
+    case "VENUE_REJECTED":
     case "JOIN_REQUEST_REJECTED":
       return <Ionicons name="close-circle" size={18} color="#875646" />;
     default:
@@ -133,6 +154,12 @@ export default function NotificationsScreen() {
   );
 
   useMatchEvents(() => void loadNotifications(false, true));
+  // The bell and this list change together.
+  const newest = useInboxStore((s) => s.seenUntil);
+  const unreadOnServer = useInboxStore((s) => s.unreadNotifications);
+  React.useEffect(() => {
+    if (newest !== null) void loadNotifications(false, true);
+  }, [newest, unreadOnServer]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -168,48 +195,12 @@ export default function NotificationsScreen() {
       document.activeElement.blur();
     }
 
-    // Deterministic route navigation based on notification event
-    switch (notification.type) {
-      case "MATCH_INVITE":
-        // A live invite opens as the pop-up; an old one shows its result on the match page.
-        if (notification.inviteId) {
-          useInviteStore.getState().show(notification.inviteId);
-          void useInviteStore.getState().load().catch(() => {});
-        }
-        if (notification.matchId) {
-          router.push(`/match/${notification.matchId}`);
-        }
-        break;
-
-      case "MATCH_INVITE_JOINED":
-      case "MATCH_INVITE_DECLINED":
-      case "MATCH_INVITE_EXPIRED":
-      case "JOIN_REQUEST_RECEIVED":
-        if (notification.matchId) {
-          router.push(`/captain/join-requests?matchId=${notification.matchId}`);
-        } else {
-          router.push("/captain/dashboard");
-        }
-        break;
-
-      case "JOIN_REQUEST_ACCEPTED":
-        if (notification.matchId) {
-          router.push(`/match/confirmed?matchId=${notification.matchId}`);
-        }
-        break;
-
-      case "JOIN_REQUEST_REJECTED":
-        if (notification.matchId) {
-          router.push(`/match/request-sent?matchId=${notification.matchId}`);
-        }
-        break;
-
-      default:
-        if (notification.matchId) {
-          router.push(`/match/${notification.matchId}`);
-        }
-        break;
+    // A live invite opens as the pop-up; an old one shows its result on the match page.
+    if (notification.type === "MATCH_INVITE" && notification.inviteId) {
+      useInviteStore.getState().show(notification.inviteId);
+      void useInviteStore.getState().load().catch(() => {});
     }
+    router.push(notificationRoute(notification) as never);
   };
 
   const filteredNotifications = notifications.filter((n) => {
@@ -217,7 +208,8 @@ export default function NotificationsScreen() {
     if (activeFilter === "REQUESTS") {
       return REQUEST_TYPES.includes(n.type);
     }
-    if (activeFilter === "MATCHES") return !REQUEST_TYPES.includes(n.type);
+    if (activeFilter === "MATCHES") return n.type.startsWith("MATCH_") && !REQUEST_TYPES.includes(n.type);
+    if (activeFilter === "MESSAGES") return n.type === "CHAT_MESSAGE";
     return true;
   });
 
@@ -242,11 +234,9 @@ export default function NotificationsScreen() {
               onPress={handleMarkAllRead}
               accessibilityRole="button"
               accessibilityLabel="Mark all notices as read"
-              className="px-3 py-1.5 rounded-lg bg-[#1B1D22] border border-white/[0.08] active:bg-white/10"
+              className="w-10 h-10 items-center justify-center rounded-xl bg-[#1B1D22] border border-white/[0.08] active:bg-white/10"
             >
-              <Text className="text-[#E85D26] text-[10px] font-bold uppercase tracking-wider">
-                MARK ALL READ
-              </Text>
+              <Ionicons name="checkmark-done" size={20} color="#E85D26" />
             </Pressable>
           ) : undefined
         }
@@ -261,6 +251,7 @@ export default function NotificationsScreen() {
                 { key: "ALL", label: "All Notices" },
                 { key: "REQUESTS", label: "Requests" },
                 { key: "MATCHES", label: "Matches" },
+                { key: "MESSAGES", label: "Messages" },
               ] as const
             ).map((filter) => {
               const isSelected = activeFilter === filter.key;
@@ -306,6 +297,8 @@ export default function NotificationsScreen() {
           </View>
         </View>
       </View>
+
+      <BrowserAlertsCard />
 
       {/* Main Notification Bulletin Feed */}
       {loading ? (
@@ -383,7 +376,7 @@ export default function NotificationsScreen() {
             /* Notice Slips List */
             <View className="px-4 pt-4 space-y-2.5">
               {filteredNotifications.map((notif) => {
-                const isActionable = Boolean(notif.matchId);
+                const isActionable = notificationRoute(notif) !== "/notifications";
 
                 return (
                   <Pressable
@@ -426,6 +419,7 @@ export default function NotificationsScreen() {
                         }`}
                       >
                         {notif.title}
+                        {(notif.messageCount ?? 1) > 1 ? ` · ${notif.messageCount} messages` : ""}
                       </Text>
 
                       {/* Specific Action Tags */}

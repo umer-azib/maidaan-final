@@ -1,3 +1,4 @@
+import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
@@ -21,8 +22,8 @@ import {
 } from "../../services/hubCourtService";
 
 export default function HubVerificationScreen() {
-  const { roles, activeMode, hubOwnerProfile } = useAuthStore();
-  const isHubOwner = roles.includes("HUB_OWNER") && activeMode === "HUB_OWNER";
+  const { hubOwnerProfile } = useAuthStore();
+  const isHubOwner = useRoleScreen("HUB_OWNER");
 
   const [verification, setVerification] =
     useState<VerificationStatusResponse | null>(null);

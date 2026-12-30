@@ -13,6 +13,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "../../components/theme/Icons";
 import { useAuthStore } from "../../store/useAuthStore";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
+import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 
@@ -197,12 +198,17 @@ export default function AdminDashboardScreen() {
         showBack
         fallbackRoute="/(tabs)/profile"
         rightAction={
-          <Pressable
-            onPress={() => router.push("/(tabs)/profile")}
-            className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
-          >
-            <Ionicons name="person-outline" size={18} color="#A0A5AD" />
-          </Pressable>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <NotificationBell />
+            <Pressable
+              onPress={() => router.push("/(tabs)/profile")}
+              accessibilityRole="button"
+              accessibilityLabel="My profile"
+              className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
+            >
+              <Ionicons name="person-outline" size={18} color="#A0A5AD" />
+            </Pressable>
+          </View>
         }
       />
 

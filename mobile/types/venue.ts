@@ -45,6 +45,8 @@ export interface Venue {
   contactNumber: string;
   sports: Sport[];
   isVerified: boolean;
+  /** Seeded venue: the app says its prices and times are not real. */
+  demoListing?: boolean;
   latitude: number | null;
   longitude: number | null;
   description: string;

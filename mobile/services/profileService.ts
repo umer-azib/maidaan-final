@@ -1,5 +1,5 @@
 import { api } from './api';
-import { PlayerProfile, CaptainProfile, HubOwnerProfile, User } from '../types';
+import { PlayerProfile, CaptainProfile, HubOwnerProfile, Role, User } from '../types';
 
 export interface ProfileUpdateResult<T> {
   success: boolean;
@@ -18,6 +18,16 @@ export const profileService = {
       throw new Error(res.error || 'Failed to save player profile.');
     }
 
+    return res.data;
+  },
+
+  /** Adds the captain role to the signed-in player. */
+  async becomeCaptain(): Promise<{ roles: Role[]; teamId: string | null; captainProfile: CaptainProfile }> {
+    const res = await api.request<{ roles: Role[]; teamId: string | null; captainProfile: CaptainProfile }>(
+      '/api/profile/become-captain',
+      { method: 'POST', _loadingRoute: 'background' },
+    );
+    if (!res.data || res.error) throw new Error(res.error || 'Failed to add captain access.');
     return res.data;
   },
 

@@ -11,7 +11,10 @@ import {
   Gallery,
   styles,
 } from "../../components/venues/VenueUI";
-import { Venue, slotLabel } from "../../types/venue";
+import { DemoNote } from "../../components/venues/DemoNote";
+import { ReserveSlot } from "../../components/venues/ReserveSlot";
+import { VenueCalendar, type PickedSlot } from "../../components/venues/VenueCalendar";
+import { Venue } from "../../types/venue";
 import { venueService } from "../../services/venueService";
 import { chatService } from "../../services/chatService";
 import { useAuthStore } from "../../store/useAuthStore";
@@ -45,6 +48,8 @@ export default function PublicHub() {
       };
     }, [id, reload]),
   );
+  const [picked, setPicked] = useState<PickedSlot | null>(null);
+  const [calendarKey, setCalendarKey] = useState(0);
   const ownerId = hub?.ownerId ?? hub?.id ?? "";
   async function contact() {
     if (!hub) return;
@@ -65,8 +70,26 @@ export default function PublicHub() {
       setError("Unable to open this link on your device.");
     }
   }
+  function openSlot(next: PickedSlot) {
+    if (next.slot.matchId) router.push(`/match/${next.slot.matchId}`);
+    else if (next.slot.bookingId) router.push(`/bookings/${next.slot.bookingId}`);
+    else setPicked(next);
+  }
   return (
-    <Page title={hub?.name || "Hub details"}>
+    <Page
+      title={hub?.name || "Hub details"}
+      footer={
+        picked && hub ? (
+          <ReserveSlot
+            key={picked.court.id + picked.slot.startsAt}
+            venue={hub}
+            picked={picked}
+            onClose={() => setPicked(null)}
+            onChanged={() => setCalendarKey((n) => n + 1)}
+          />
+        ) : undefined
+      }
+    >
       <Notice error={error} />
       {error ? (
         <Action
@@ -84,6 +107,7 @@ export default function PublicHub() {
           <Text style={styles.text}>
             {hub.isVerified ? "Verified venue" : "Venue verification pending"}
           </Text>
+          <DemoNote show={hub.demoListing} />
           <Card>
             <Text style={styles.heading}>{hub.location}</Text>
             {hub.description ? (
@@ -118,11 +142,9 @@ export default function PublicHub() {
               </>
             ) : null}
           </Card>
-          <Text style={styles.heading}>Playing spaces & available slots</Text>
+          <Text style={styles.heading}>Choose a date</Text>
           <Text style={styles.text}>
-            Prices cover the full time slot in PKR. All times are Pakistan time.
-            Book eligible slots with a verified upfront payment. Review each
-            slot's payment and cancellation terms before checkout.
+            Pick a day to see its slots. Each price covers the whole slot. Pay at the venue.
           </Text>
           <Choices
             label="Filter sport"
@@ -135,6 +157,8 @@ export default function PublicHub() {
             value={sport}
             onChange={setSport}
           />
+          <VenueCalendar venueId={hub.id} sport={sport} picked={picked} reloadKey={calendarKey} onPick={openSlot} />
+          <Text style={styles.heading}>Courts</Text>
           {hub.spaces
             .filter((s) => sport === "All" || s.sport === sport)
             .map((s) => (
@@ -153,30 +177,6 @@ export default function PublicHub() {
                     : ""}
                   {s.status === "LIMITED" ? " · Limited hours" : ""}
                 </Text>
-                {hub.slots
-                  .filter((t) => t.courtId === s.id)
-                  .map((t) => (
-                    <Card key={t.id}>
-                      <Text style={styles.text}>{slotLabel(t)} PKT</Text>
-                      <Text style={styles.heading}>
-                        PKR {t.price.toLocaleString()}
-                      </Text>
-                      <Text style={styles.text}>
-                        Available · full-slot price
-                      </Text>
-                      {t.bookingEnabled ? <>
-                        <Text style={styles.text}>{t.paymentPolicy==='FULL_ONLY'?'Full payment upfront required':`Full payment or ${t.advancePercent}% advance`}</Text>
-                        <Text style={styles.text}>Cancellation notice: {t.cancelBeforeHours} hours. {t.cancellationRefund==='FULL'?'Full refund before deadline.':`The venue keeps ${t.advancePercent}% of the total before deadline.`} No refund after the deadline.</Text>
-                        {currentId!==ownerId?<Action title="Review & book slot" onPress={()=>router.push(`/bookings/new?hubId=${hub.id}&slotId=${t.id}` as any)}/>:null}
-                      </>:<Text style={styles.text}>Contact the venue to arrange this slot.</Text>}
-                    </Card>
-                  ))}
-                {!hub.slots.some((t) => t.courtId === s.id) ? (
-                  <Text style={styles.text}>
-                    No upcoming slots published. Contact the venue for
-                    availability.
-                  </Text>
-                ) : null}
               </Card>
             ))}
           {!hub.spaces.length ? (

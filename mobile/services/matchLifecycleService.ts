@@ -34,6 +34,8 @@ export interface MatchState {
   nextRequestIsSpam: boolean;
   invitesBlocked: boolean;
   invite: MatchInvite | null;
+  /** The captain's own booking for this match, while its slot can still be released. */
+  bookingId: string | null;
   serverNow: string;
 }
 
@@ -81,6 +83,6 @@ export const matchLifecycleService = {
   roster: async (matchId: string) => (await call<{ players: RosterPlayer[] }>('GET', `/api/matches/${matchId}/roster`)).players,
   myMatches: async () => (await call<{ matches: MyMatch[] }>('GET', '/api/matches/mine')).matches,
   leave: (matchId: string) => call('POST', `/api/matches/${matchId}/leave`, {}, false),
-  cancel: (matchId: string) => call('POST', `/api/matches/${matchId}/cancel`, {}, false),
+  cancel: (matchId: string, releaseSlot = false) => call('POST', `/api/matches/${matchId}/cancel`, { releaseSlot }, false),
   complete: (matchId: string) => call('POST', `/api/matches/${matchId}/complete`, {}, false),
 };

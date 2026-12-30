@@ -44,6 +44,8 @@ export interface AuthState {
   setCurrentUser: (user: User | null) => void;
   setPlayerProfile: (profile: PlayerProfile | null) => void;
   setCaptainProfile: (profile: CaptainProfile | null) => void;
+  /** Shows new captain access at once, without reloading the screen that is open. */
+  addCaptainAccess: (roles: Role[], profile: CaptainProfile) => void;
   setHubOwnerProfile: (profile: HubOwnerProfile | null) => void;
   setOnboardingCompleted: (completed: boolean) => void;
   setErrorMessage: (msg: string | null) => void;
@@ -125,6 +127,16 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
       captainProfile: profile,
       onboarding: { ...state.onboarding, captain: Boolean(profile) },
     })),
+  addCaptainAccess: (roles: Role[], profile: CaptainProfile) => {
+    set((state: AuthState) => ({
+      roles,
+      captainProfile: profile,
+      onboarding: { ...state.onboarding, captain: true },
+      activeMode: 'TEAM_CAPTAIN',
+      selectedRole: 'TEAM_CAPTAIN',
+    }));
+    AsyncStorage.setItem(ACTIVE_MODE_KEY, 'TEAM_CAPTAIN').catch(() => {});
+  },
   setHubOwnerProfile: (profile: HubOwnerProfile | null) =>
     set((state: AuthState) => ({
       hubOwnerProfile: profile,

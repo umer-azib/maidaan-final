@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { MatchLifecycleRepo, RuleResult } from '../models/matchLifecycleRepo.js';
+import { SlotRepo } from '../models/slotRepo.js';
+import { refreshInbox } from '../services/inbox.js';
 import { emitInviteEvent, emitMatchEvent, scheduleExpiryCheck } from '../services/matchEvents.js';
 import { removeUserFromRoom } from '../socket/socketServer.js';
 import { sendRuleFailure } from '../utils/ruleFailure.js';
@@ -70,17 +72,18 @@ export const MatchLifecycleController = {
   }),
 
   closeMatch: (kind: 'CANCEL' | 'COMPLETE') =>
-    action(async (_req, res, userId, id) => {
-      const result = await MatchLifecycleRepo.closeMatch(id, userId, kind);
+    action(async (req, res, userId, id) => {
+      const result = await MatchLifecycleRepo.closeMatch(id, userId, kind, req.body?.releaseSlot === true);
       if (!succeeded(res, result)) return;
       emitMatchEvent(kind === 'CANCEL' ? 'MATCH_CANCELLED' : 'MATCH_COMPLETED', id, [userId, ...result.affected]);
-      res.json({ matchStatus: result.matchStatus });
+      if (result.slotReleased) refreshInbox([userId, result.venueOwnerId]);
+      res.json({ matchStatus: result.matchStatus, slotReleased: result.slotReleased });
     }),
 
   matchState: action(async (_req, res, userId, id) => {
     const state = await MatchLifecycleRepo.matchState(id, userId);
     if (!state) res.status(404).json({ error: 'Match fixture not found.', code: 'NOT_FOUND' });
-    else res.json(state);
+    else res.json({ ...state, bookingId: state.isCaptain ? await SlotRepo.bookingOfMatch(id, userId) : null });
   }),
 
   roster: action(async (_req, res, _userId, id) => {

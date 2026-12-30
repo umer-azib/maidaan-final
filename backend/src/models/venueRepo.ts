@@ -1,7 +1,8 @@
+import { matchesSearch } from "../utils/search.js";
 import crypto from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { allowsMemoryStores } from "../config/runtime.js";
-import { SupabaseRepo, Sport, CourtStatus, venueOwnerId } from "./supabaseRepo.js";
+import { SupabaseRepo, Sport, CourtStatus, venueOwnerId, type HubOwnerProfileRecord } from "./supabaseRepo.js";
 import { BookingRepo } from "./bookingRepo.js";
 import { SlotPaymentPolicy } from "../utils/bookingPolicy.js";
 import { serviceLocation, normalizeLocation } from "../config/locations.js";
@@ -129,6 +130,56 @@ function fromSlot(row: any): VenueSlot {
     cancellationRefund: row.cancellation_refund || "FULL",
   };
 }
+function fromVenue(profile: HubOwnerProfileRecord) {
+  const row = profile as HubOwnerProfileRecord & {
+    latitude?: number;
+    longitude?: number;
+    description?: string;
+    photo_urls?: string[];
+    is_demo?: boolean;
+  };
+  return {
+    ...profile,
+    demoListing: Boolean(row.is_demo),
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    description: row.description || "",
+    photoUrls: row.photo_urls || [],
+    cityId: row.city_id || (/lahore/i.test(profile.location) ? "lahore" : ""),
+    areaId: row.area_id || "",
+  };
+}
+type Space = Awaited<ReturnType<typeof VenueRepo.spaces>>[number];
+/** What any signed-in user may see of a venue. */
+function publicVenue(
+  hub: Awaited<ReturnType<typeof VenueRepo.details>>,
+  personId: string,
+  spaces: Space[],
+  slots: VenueSlot[],
+) {
+  const place = serviceLocation(hub.cityId, hub.areaId);
+  return {
+    id: hub.user_id,
+    // The person to contact. A venue's own id differs from it for second and later venues.
+    ownerId: personId,
+    name: hub.hub_name,
+    location: hub.location,
+    contactNumber: hub.contact_number || "",
+    sports: hub.sports,
+    isVerified: hub.is_verified,
+    demoListing: "demoListing" in hub && hub.demoListing,
+    latitude: hub.latitude,
+    longitude: hub.longitude,
+    description: hub.description,
+    photoUrls: hub.photoUrls,
+    cityId: hub.cityId,
+    areaId: hub.areaId,
+    cityName: place.city?.name || "",
+    areaLabel: place.area?.name || "",
+    spaces: spaces.filter((s) => s.status !== "UNAVAILABLE"),
+    slots,
+  };
+}
 export const VenueRepo = {
   async slotById(id: string): Promise<VenueSlot | null> {
     if (allowsMemoryStores()) return memorySlots.get(id) || null;
@@ -217,7 +268,7 @@ export const VenueRepo = {
     const court = await SupabaseRepo.getHubCourtById(id);
     if (!court || court.hubOwnerId !== ownerId)
       throw new VenueError(404, "Playing space not found.");
-    const slotIds = (await this.slots(ownerId))
+    const slotIds = (await this.slots(ownerId, false, true))
       .filter((slot) => slot.courtId === id)
       .map((slot) => slot.id);
     if (await BookingRepo.hasSlotHistory(slotIds))
@@ -241,21 +292,7 @@ export const VenueRepo = {
           profile.city_id || (/lahore/i.test(profile.location) ? "lahore" : ""),
         areaId: profile.area_id || "",
       };
-    const row = profile as typeof profile & {
-      latitude?: number;
-      longitude?: number;
-      description?: string;
-      photo_urls?: string[];
-    };
-    return {
-      ...profile,
-      latitude: row.latitude ?? null,
-      longitude: row.longitude ?? null,
-      description: row.description || "",
-      photoUrls: row.photo_urls || [],
-      cityId: row.city_id || (/lahore/i.test(profile.location) ? "lahore" : ""),
-      areaId: row.area_id || "",
-    };
+    return fromVenue(profile);
   },
   async saveDetails(
     ownerId: string,
@@ -292,7 +329,8 @@ export const VenueRepo = {
     }
     return this.details(ownerId);
   },
-  async slots(ownerId: string, publishedOnly = false) {
+  /** The owner's own slots. Slots made from opening hours are left to the calendar unless asked for. */
+  async slots(ownerId: string, publishedOnly = false, withGenerated = false) {
     const courts = await this.spaces(ownerId);
     const ids = courts
       .filter((c) => !publishedOnly || c.status !== "UNAVAILABLE")
@@ -307,6 +345,7 @@ export const VenueRepo = {
         .select("*")
         .in("court_id", ids)
         .order("starts_at");
+      if (!withGenerated) query = query.eq("is_generated", false);
       if (publishedOnly)
         query = query
           .eq("status", "AVAILABLE")
@@ -426,33 +465,27 @@ export const VenueRepo = {
       this.spaces(ownerId),
       this.slots(ownerId, true),
     ]);
-    if (
-      !hub.is_verified ||
-      !serviceLocation(
-        hub.cityId || (/lahore/i.test(hub.location) ? "lahore" : ""),
-      ).city
-    )
+    if (!hub.is_verified || !serviceLocation(hub.cityId).city)
       throw new VenueError(404, "Venue not found in an available city.");
-    return {
-      id: ownerId,
-      // The person to contact. A venue's own id differs from it for second and later venues.
-      ownerId: personId,
-      name: hub.hub_name,
-      location: hub.location,
-      contactNumber: hub.contact_number || "",
-      sports: hub.sports,
-      isVerified: hub.is_verified,
-      latitude: hub.latitude,
-      longitude: hub.longitude,
-      description: hub.description,
-      photoUrls: hub.photoUrls,
-      cityId: hub.cityId || (/lahore/i.test(hub.location) ? "lahore" : ""),
-      areaId: hub.areaId || "",
-      cityName:serviceLocation(hub.cityId || (/lahore/i.test(hub.location)?'lahore':'')).city?.name || '',
-      areaLabel:serviceLocation(hub.cityId,hub.areaId).area?.name || '',
-      spaces: spaces.filter((s) => s.status !== "UNAVAILABLE"),
-      slots,
-    };
+    return publicVenue(hub, personId, spaces, slots);
+  },
+  /** The venue list, loaded in one go. Lists show no slots, because the calendar has them. */
+  async publicVenues(hubs: HubOwnerProfileRecord[]) {
+    if (!hubs.length) return [];
+    const people = [...new Set(hubs.map(venueOwnerId))];
+    const [active, owners, courts] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id").in("id", people).eq("account_status", "ACTIVE"),
+      supabaseAdmin.from("user_roles").select("user_id").in("user_id", people).eq("role", "HUB_OWNER").eq("status", "ACTIVE"),
+      supabaseAdmin.from("hub_courts").select("*").in("hub_owner_id", hubs.map((hub) => hub.user_id)).order("created_at"),
+    ]);
+    const failed = active.error || owners.error || courts.error;
+    if (failed) dbError(failed);
+    const activeIds = new Set((active.data || []).map((p) => p.id));
+    const ownerIds = new Set((owners.data || []).map((r) => r.user_id));
+    const spaces = (courts.data || []).map(fromSpace);
+    return hubs
+      .filter((hub) => hub.is_verified && activeIds.has(venueOwnerId(hub)) && ownerIds.has(venueOwnerId(hub)))
+      .map((hub) => publicVenue(fromVenue(hub), venueOwnerId(hub), spaces.filter((s) => s.hubOwnerId === hub.user_id), []));
   },
   async publicHubs(
     sport?: Sport,
@@ -464,7 +497,7 @@ export const VenueRepo = {
     // This method feeds public browsing and other user-facing discovery paths.
     // Never rely on the caller or frontend to hide pending/unverified venues.
     const hubs = await SupabaseRepo.getHubs({ verifiedOnly: true });
-    const results = await Promise.all(
+    const results = !allowsMemoryStores() ? await this.publicVenues(hubs) : await Promise.all(
       hubs.map(async (hub) => {
         try {
           return await this.publicDetails(hub.user_id);
@@ -474,7 +507,6 @@ export const VenueRepo = {
         }
       }),
     );
-    const term = normalizeLocation(search);
     return results
       .filter((hub): hub is NonNullable<typeof hub> => Boolean(hub))
       .filter(
@@ -501,16 +533,19 @@ export const VenueRepo = {
       )
       .filter(
         (hub) =>
-          !term ||
-          normalizeLocation(
+          !search.trim() ||
+          matchesSearch(
             [
               hub.name,
               hub.location,
+              ...hub.sports,
+              ...hub.spaces.map((space) => space.sport),
               serviceLocation(hub.cityId).city?.name,
               serviceLocation(hub.cityId, hub.areaId).area?.name,
               ...(serviceLocation(hub.cityId, hub.areaId).area?.aliases || []),
-            ].join(" "),
-          ).includes(term),
+            ],
+            search,
+          ),
       );
   },
 };
