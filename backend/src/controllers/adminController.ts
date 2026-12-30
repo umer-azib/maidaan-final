@@ -7,11 +7,21 @@ import {
   Sport,
   venueOwnerId,
 } from '../models/supabaseRepo.js';
+import { ApprovalRepo } from '../models/approvalRepo.js';
+import { usesSqlRules } from '../models/matchLifecycleRepo.js';
 import { refreshInbox } from '../services/inbox.js';
+import { announceSlots } from '../socket/socketServer.js';
+import { sendRuleFailure } from '../utils/ruleFailure.js';
+
+const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const isDecision = (item: any): boolean =>
+  Boolean(item) && ['APPROVED', 'CHANGES_NEEDED', 'REJECTED'].includes(item.decision) && (item.note == null || typeof item.note === 'string');
 
 const VALID_VERIFICATION_STATUSES: HubVerificationStatus[] = [
   'PENDING',
   'APPROVED',
+  'CHANGES_NEEDED',
   'REJECTED',
 ];
 
@@ -125,7 +135,7 @@ export const AdminController = {
         return;
       }
 
-      res.status(200).json({ request });
+      res.status(200).json({ request, ...(await ApprovalRepo.details(request.hubOwnerId)) });
     } catch (err: any) {
       console.error('[AdminController.getHubVerificationById] Error:', err);
       res.status(500).json({ error: 'Unable to retrieve verification request.' });
@@ -134,8 +144,8 @@ export const AdminController = {
 
   /**
    * PATCH /api/admin/hub-verifications/:id
-   * Review a hub verification request (APPROVE or REJECT).
-   * Accepts { action: 'APPROVE' | 'REJECT' } or { status: 'APPROVED' | 'REJECTED' }.
+   * Accepts { version, venue: { decision, note }, courts: [{ id, decision, note }] }.
+   * Every waiting item needs a decision. The rules live in the database function review_venue.
    */
   async reviewHubVerification(req: Request, res: Response): Promise<void> {
     try {
@@ -146,6 +156,25 @@ export const AdminController = {
 
       const adminId = req.auth.userId;
       const { id } = req.params;
+      if (usesSqlRules()) {
+        const { version, venue = null, courts = [] } = req.body || {};
+        if (!isUuid(id)) {
+          res.status(404).json({ error: 'Verification request not found.' });
+          return;
+        }
+        if (typeof version !== 'string' || !Array.isArray(courts) || courts.length > 100 || (venue && !isDecision(venue)) || !courts.every((court) => isDecision(court) && isUuid(court.id))) {
+          res.status(400).json({ error: 'Decide on the venue and on every court that is waiting.' });
+          return;
+        }
+        const result = await ApprovalRepo.review(id, adminId, version, venue, courts);
+        if (!result.success) return sendRuleFailure(res, result);
+        refreshInbox([result.ownerId]);
+        announceSlots({ venueId: result.venueId });
+        res.status(200).json({ request: await SupabaseRepo.getHubVerificationRequestById(id) });
+        return;
+      }
+
+      // The rest serves the older in-memory tests.
       const { action, status, adminNote } = req.body || {};
 
       let resolvedAction: 'APPROVE' | 'REJECT' | null = null;

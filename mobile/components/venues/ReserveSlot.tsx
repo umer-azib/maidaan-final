@@ -1,30 +1,33 @@
 import React, { useState } from "react";
 import { router } from "expo-router";
-import { Text, View } from "../theme/Primitives";
+import { View } from "../theme/Primitives";
 import { slotService } from "../../services/slotService";
 import type { Venue } from "../../types/venue";
-import { dayLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
-import { Action, Notice, styles } from "./VenueUI";
-import type { PickedSlot } from "./VenueCalendar";
+import { slotsTotal, type PickedSlots } from "../../utils/venueCalendar";
+import { SlotSummary } from "./SlotSummary";
+import { Action, Notice } from "./VenueUI";
 
 interface Props {
   venue: Venue;
-  picked: PickedSlot;
+  picked: PickedSlots;
   onClose: () => void;
   /** The slots may have changed, so the calendar should reload. */
   onChanged: () => void;
 }
 
-/** Books the chosen slot, or takes it to the match form. Nothing is paid online. */
-export function ReserveSlot({ venue, picked: { court, slot }, onClose, onChanged }: Props) {
+/** Books the chosen hours, or takes them to the match form. Nothing is paid online. */
+export function ReserveSlot({ venue, picked, onClose, onChanged }: Props) {
+  const { court, slots } = picked;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const startsAt = slots.map((slot) => slot.startsAt);
+  const total = slotsTotal(slots);
 
   async function book() {
     setBusy(true);
     setError(null);
     try {
-      const { booking } = await slotService.reserve({ courtId: court.id, startsAt: slot.startsAt, price: slot.price });
+      const { booking } = await slotService.reserve({ courtId: court.id, startsAt, total });
       onClose();
       router.push(`/bookings/${booking.id}`);
     } catch (e) {
@@ -38,25 +41,22 @@ export function ReserveSlot({ venue, picked: { court, slot }, onClose, onChanged
     router.push({
       pathname: "/captain/create-match",
       params: {
-        courtId: court.id, startsAt: slot.startsAt, endsAt: slot.endsAt, price: String(slot.price), sport: court.sport,
+        courtId: court.id, startsAt: startsAt.join(), endsAt: slots[slots.length - 1].endsAt, price: String(total), sport: court.sport,
         venueName: venue.name, courtName: court.name, location: venue.location, area: venue.areaLabel ?? "",
       },
     });
 
   return (
     <View style={{ gap: 10 }}>
-      <Text style={styles.heading}>{court.name}, Rs. {slot.price.toLocaleString("en-PK")}</Text>
-      <Text style={styles.text}>
-        {dayLabel(pakistanToday(Date.parse(slot.startsAt)))}, {slotTime(slot.startsAt)} to {slotTime(slot.endsAt)}. Pay at venue.
-      </Text>
+      <SlotSummary picked={picked} />
       <Notice error={error} />
       {error ? null : (
-        <>
-          <Action title={busy ? "Booking…" : "Just book"} disabled={busy} onPress={() => void book()} />
-          <Action title="Create a match for this slot" secondary disabled={busy} onPress={createMatch} />
-        </>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexGrow: 1 }}><Action title={busy ? "Booking…" : "Just book"} disabled={busy} onPress={() => void book()} /></View>
+          <View style={{ flexGrow: 1 }}><Action title="Create a match" secondary disabled={busy} onPress={createMatch} /></View>
+        </View>
       )}
-      <Action title="Choose another slot" secondary disabled={busy} onPress={onClose} />
+      <Action title="Clear chosen slots" secondary disabled={busy} onPress={onClose} />
     </View>
   );
 }

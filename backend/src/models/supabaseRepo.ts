@@ -1,6 +1,7 @@
 import { matchesSearch } from '../utils/search.js';
 import { isUpcomingMatch } from '../utils/matchTime.js';
-import { areaName, isInPlace } from '../config/locations.js';
+import type { ApprovalStatus } from './approvalRepo.js';
+import { inChosenAreas, isInPlace, placeIds } from '../config/locations.js';
 import crypto from 'crypto';
 import { supabaseAdmin, isServerSupabaseConfigured } from '../lib/supabase.js';
 import { isProduction, isTest, allowsMemoryStores } from '../config/runtime.js';
@@ -28,6 +29,7 @@ export interface PlayerProfileRecord {
   phone?: string;
   city_id?: string;
   area_id?: string;
+  sub_area_id?: string | null;
   avatar_url?: string;
   user_id: string;
   preferred_sports: Sport[];
@@ -52,6 +54,7 @@ export interface CaptainProfileRecord {
 export interface HubOwnerProfileRecord {
   city_id?: string;
   area_id?: string;
+  sub_area_id?: string | null;
   /** The venue id. An owner's first venue uses the owner's own id. */
   user_id: string;
   owner_id?: string;
@@ -61,6 +64,7 @@ export interface HubOwnerProfileRecord {
   location: string;
   court_count: number;
   is_verified: boolean;
+  approval_status?: ApprovalStatus;
   created_at: string;
   updated_at: string;
 }
@@ -73,11 +77,13 @@ export interface HubCourtDbRecord {
   name: string;
   sport: Sport;
   status: CourtStatus;
+  approval_status?: ApprovalStatus;
   created_at: string;
   updated_at: string;
 }
 
 export interface HubCourtOutput {
+  approvalStatus?: ApprovalStatus;
   id: string;
   hubOwnerId: string;
   name: string;
@@ -87,7 +93,7 @@ export interface HubCourtOutput {
   updatedAt: string;
 }
 
-export type HubVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type HubVerificationStatus = 'PENDING' | 'APPROVED' | 'CHANGES_NEEDED' | 'REJECTED';
 
 export interface HubVerificationRequestDbRecord {
   id: string;
@@ -293,8 +299,12 @@ export interface MatchDbRecord {
   format?: string | null;
   date: string;
   start_time: string;
+  /** Set when the match is played in a booked slot. */
+  duration_minutes?: number | null;
   venue_name: string;
   area: string;
+  area_id?: string | null;
+  sub_area_id?: string | null;
   skill_level: SkillLevel;
   total_capacity: number;
   open_slots: number;
@@ -318,8 +328,11 @@ export interface MatchOutput {
   format?: string;
   date: string;
   startTime: string;
+  durationMinutes: number | null;
   venueName: string;
   area: string;
+  areaId: string | null;
+  subAreaId: string | null;
   skillLevel: SkillLevel;
   totalCapacity: number;
   openSlots: number;
@@ -426,6 +439,7 @@ export type NotificationType =
   | 'BOOKING_CANCELLED'
   | 'VENUE_APPROVED'
   | 'VENUE_REJECTED'
+  | 'VENUE_CHANGES_NEEDED'
   | 'CAPTAIN_ACCESS';
 
 export class JoinRequestError extends Error {
@@ -581,6 +595,7 @@ function formatHubCourtOutput(record: HubCourtDbRecord): HubCourtOutput {
     name: record.name,
     sport: record.sport,
     status: record.status,
+    approvalStatus: record.approval_status,
     createdAt: record.created_at,
     updatedAt: record.updated_at,
   };
@@ -716,8 +731,10 @@ function toMatchOutput(record: MatchDbRecord, name?: string, captainTeam?: strin
     format: record.format || undefined,
     date: record.date,
     startTime: record.start_time,
+    durationMinutes: record.duration_minutes ?? null,
     venueName: record.venue_name,
     area: record.area,
+    ...(record.area_id ? { areaId: record.area_id, subAreaId: record.sub_area_id ?? null } : placeIds(record.area)),
     skillLevel: record.skill_level,
     totalCapacity: record.total_capacity,
     openSlots: record.open_slots,
@@ -982,6 +999,7 @@ export const SupabaseRepo = {
     phone?: string;
     cityId?: string;
     areaId?: string;
+    subAreaId?: string;
     avatarUrl?: string;
     matchesPlayed?: number;
   }): Promise<PlayerProfileRecord> {
@@ -995,7 +1013,7 @@ export const SupabaseRepo = {
       primary_location: data.primaryLocation.trim(),
       ...(data.phone !== undefined ? {phone:data.phone} : {}),
       ...(data.cityId !== undefined ? {city_id:data.cityId} : {}),
-      ...(data.areaId !== undefined ? {area_id:data.areaId} : {}),
+      ...(data.areaId !== undefined ? {area_id:data.areaId,sub_area_id:data.subAreaId || null} : {}),
       ...(data.avatarUrl !== undefined ? {avatar_url:data.avatarUrl} : {}),
       matches_played: data.matchesPlayed ?? existing?.matches_played ?? 0,
       created_at: existing?.created_at ?? now,
@@ -1152,6 +1170,7 @@ export const SupabaseRepo = {
     location: string;
     cityId?: string;
     areaId?: string;
+    subAreaId?: string;
     courtCount: number;
   }): Promise<HubOwnerProfileRecord> {
     const now = new Date().toISOString();
@@ -1164,7 +1183,7 @@ export const SupabaseRepo = {
       sports: data.sports || [],
       location: data.location.trim(),
       ...(data.cityId!==undefined?{city_id:data.cityId}:{}),
-      ...(data.areaId!==undefined?{area_id:data.areaId}:{}),
+      ...(data.areaId!==undefined?{area_id:data.areaId,sub_area_id:data.subAreaId||null}:{}),
       court_count: data.courtCount,
       is_verified: existing?.is_verified ?? false,
       created_at: existing?.created_at ?? now,
@@ -1241,6 +1260,7 @@ export const SupabaseRepo = {
       location?: string;
       cityId?: string;
       areaId?: string;
+      subAreaId?: string;
     }
   ): Promise<HubOwnerProfileRecord> {
     const now = new Date().toISOString();
@@ -1264,7 +1284,7 @@ export const SupabaseRepo = {
       if (updates.sports !== undefined) updatePayload.sports = updates.sports;
       if (updates.location !== undefined) updatePayload.location = updates.location.trim();
       if (updates.cityId !== undefined) updatePayload.city_id = updates.cityId;
-      if (updates.areaId !== undefined) updatePayload.area_id = updates.areaId;
+      if (updates.areaId !== undefined) Object.assign(updatePayload, { area_id: updates.areaId, sub_area_id: updates.subAreaId || null });
       // Omitted administrator-owned fields retain their current database values.
 
       const { data, error } = await supabaseAdmin
@@ -1292,7 +1312,7 @@ export const SupabaseRepo = {
     if (updates.sports !== undefined) existing.sports = updates.sports;
     if (updates.location !== undefined) existing.location = updates.location.trim();
     if (updates.cityId !== undefined) existing.city_id = updates.cityId;
-    if (updates.areaId !== undefined) existing.area_id = updates.areaId;
+    if (updates.areaId !== undefined) Object.assign(existing, { area_id: updates.areaId, sub_area_id: updates.subAreaId || null });
     // Strictly preserve is_verified and court_count
     existing.updated_at = now;
 
@@ -1467,6 +1487,8 @@ export const SupabaseRepo = {
       start_time: input.startTime,
       venue_name: input.venueName.trim(),
       area: input.area.trim(),
+      area_id: placeIds(input.area).areaId,
+      sub_area_id: placeIds(input.area).subAreaId,
       skill_level: input.skillLevel,
       total_capacity: input.totalCapacity,
       open_slots: input.openSlots,
@@ -1508,17 +1530,19 @@ export const SupabaseRepo = {
     skillLevel?: SkillLevel;
     /** YYYY-MM-DD, Pakistan time. */
     date?: string;
+    /** The last day of a range that starts on date. */
+    dateTo?: string;
     minOpenSlots?: number;
     /** Words from the sport, title, team, captain, venue or area. */
     search?: string;
-    /** Whole area names, any of them. */
+    /** Ids of main areas or sub-areas, any of them. */
     areas?: string[];
   }): Promise<MatchOutput[]> {
     const search = (found: MatchOutput[]) =>
       found.filter(
         (m) =>
           (!filters?.search || matchesSearch([m.sport, m.title, m.format, m.teamName, m.captainName, m.venueName, m.area], filters.search)) &&
-          (!filters?.areas?.length || filters.areas.includes(areaName(m.area))),
+          inChosenAreas(m, filters?.areas ?? []),
       );
     const isTestMode = isInMemoryTestMode();
     if (!isTestMode && !isServerSupabaseConfigured) {
@@ -1537,7 +1561,7 @@ export const SupabaseRepo = {
         .order('start_time', { ascending: true });
 
       if (filters?.date) {
-        query = query.eq('date', filters.date);
+        query = query.gte('date', filters.date).lte('date', filters.dateTo ?? filters.date);
       }
       if (filters?.minOpenSlots) {
         query = query.gte('open_slots', filters.minOpenSlots);
@@ -1575,7 +1599,7 @@ export const SupabaseRepo = {
       records = records.filter((m) => m.area.toLowerCase().includes(filters.area!.toLowerCase()));
     }
 
-    if (filters?.date) records = records.filter((m) => m.date === filters.date);
+    if (filters?.date) records = records.filter((m) => m.date >= filters.date! && m.date <= (filters.dateTo ?? filters.date!));
     if (filters?.minOpenSlots) records = records.filter((m) => m.open_slots >= filters.minOpenSlots!);
 
     records.sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
@@ -3508,6 +3532,7 @@ export const SupabaseRepo = {
     return record ? enrichAdminHubVerification(record) : null;
   },
 
+  /** Used by the older in-memory tests. The app uses ApprovalRepo.review. */
   async reviewHubVerification(params: {
     requestId: string;
     adminId: string;
@@ -3515,33 +3540,6 @@ export const SupabaseRepo = {
     adminNote?: string | null;
   }): Promise<AdminHubVerificationOutput> {
     const now = new Date().toISOString();
-    const isTestMode = isInMemoryTestMode();
-
-    if (!isTestMode) {
-      if (!isServerSupabaseConfigured) {
-        throw new Error('Supabase live configuration is required in non-test mode.');
-      }
-
-      // Call atomic PostgreSQL stored procedure
-      const { error } = await supabaseAdmin.rpc('review_hub_verification', {
-        p_request_id: params.requestId,
-        p_admin_id: params.adminId,
-        p_action: params.action,
-        p_admin_note: params.adminNote || null,
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Failed to execute review transaction.');
-      }
-
-      const enriched = await this.getHubVerificationRequestById(params.requestId);
-      if (!enriched) {
-        throw new Error('Updated verification request could not be retrieved.');
-      }
-      return enriched;
-    }
-
-    // In-memory atomic test execution
     const existing = memoryHubVerificationRequests.get(params.requestId);
     if (!existing) {
       throw new Error('Verification request not found.');

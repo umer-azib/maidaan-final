@@ -7,6 +7,8 @@ export interface CalendarSlot {
   endsAt: string;
   price: number;
   state: SlotState;
+  /** Starts after midnight, but belongs to the evening before. */
+  nextDay: boolean;
   matchId: string | null;
   spotsLeft: number | null;
   isMine: boolean;
@@ -21,6 +23,8 @@ export interface CalendarCourt {
   areaName: string;
   sport: Sport;
   hasPrice: boolean;
+  price: number | null;
+  photoUrls: string[];
   slots: CalendarSlot[];
 }
 export interface VenueDay {
@@ -47,8 +51,9 @@ export interface CourtSchedule {
   id: string;
   name: string;
   sport: Sport;
-  slotMinutes: number;
   price: number | null;
+  /** Null when the court follows the hours of its venue. */
+  hours: OpeningHours[] | null;
 }
 export interface VenueSchedule {
   today: string;
@@ -61,5 +66,5 @@ export interface ScheduleConflict {
   courtName: string;
   startsAt: string;
   customerName: string;
-  reason: 'CLOSED_DATE' | 'CLOSED_DAY' | 'OUTSIDE_HOURS' | 'SLOT_LENGTH';
+  reason: 'CLOSED_DATE' | 'CLOSED_DAY' | 'OUTSIDE_HOURS';
 }

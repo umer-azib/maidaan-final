@@ -11,20 +11,21 @@ export interface OpeningHours {
 }
 export interface Schedule {
   hours: OpeningHours[];
-  courts: { id: string; slotMinutes: number; price: number | null }[];
+  /** Null when a court follows the hours of its venue. */
+  courts: { id: string; hours: OpeningHours[] | null }[];
   closedDates: { date: string; reason: string }[];
 }
 type LinkedMatch = MatchDetails & { area: string };
 
-/** The calendar and pay-at-venue bookings. The rules live in migrations 20261230000006 and 20261230000007. */
+/** The calendar and pay-at-venue bookings. The rules live in migrations 20261230000007 and 20261230000010. */
 export const SlotRepo = {
   calendar: (venueId: string, date: string | null, viewerId: string): Promise<RuleResult> =>
     runRpc('get_venue_calendar', { p_venue: venueId, p_date: date, p_viewer: viewerId }),
   schedule: (venueId: string): Promise<any> => runRpc('get_venue_schedule', { p_venue: venueId }),
   saveSchedule: (venueId: string, { hours, courts, closedDates }: Schedule, confirm: boolean): Promise<RuleResult> =>
     runRpc('save_venue_schedule', { p_venue: venueId, p_hours: hours, p_courts: courts, p_closed: closedDates, p_confirm: confirm }),
-  reserve: (userId: string, courtId: string, startsAt: string, price: number, match: LinkedMatch | null): Promise<RuleResult> =>
-    runRpc('reserve_slot', { p_user: userId, p_court: courtId, p_starts_at: startsAt, p_price: price, p_match: match }),
+  reserve: (userId: string, courtId: string, startsAt: string[], total: number, match: LinkedMatch | null): Promise<RuleResult> =>
+    runRpc('reserve_slots', { p_user: userId, p_court: courtId, p_starts: startsAt, p_total: total, p_match: match }),
   addMatch: (userId: string, bookingId: string, match: LinkedMatch): Promise<RuleResult> =>
     runRpc('create_booking_match', { p_user: userId, p_booking: bookingId, p_match: match }),
   cancel: (actorId: string, bookingId: string, reason: string | null, cancelMatch: boolean): Promise<RuleResult> =>

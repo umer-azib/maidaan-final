@@ -21,7 +21,7 @@ test("the migration keeps existing venues and applies booking and deletion rules
     await applyMigrations(db, files.slice(cut));
     assert.equal((await db.query<any>(`select owner_id from hub_owner_profiles`)).rows[0].owner_id, owner);
     await db.query(`insert into hub_owner_profiles(user_id,owner_id,hub_name,location,court_count) values($1,$2,'Second','Lahore',1)`, [second, owner]);
-    const court = (await db.query<any>(`insert into hub_courts(hub_owner_id,name,sport) values($1,'Pitch','cricket') returning id`, [second])).rows[0].id;
+    const court = (await db.query<any>(`insert into hub_courts(hub_owner_id,name,sport,approval_status) values($1,'Pitch','cricket','APPROVED') returning id`, [second])).rows[0].id;
     const slot = (await db.query<any>(`insert into hub_slots(court_id,starts_at,ends_at,price,status,booking_enabled) values($1,now()+interval '3 days',now()+interval '3 days 1 hour',1000,'AVAILABLE',true) returning id`, [court])).rows[0].id;
     await assert.rejects(db.query(`select start_venue_booking($1,$2,'safepay','FULL')`, [owner, slot]), /cannot book your own venue/);
     const booking = (await db.query<any>(`select start_venue_booking($1,$2,'safepay','FULL') b`, [player, slot])).rows[0].b;

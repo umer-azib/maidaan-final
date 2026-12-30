@@ -11,8 +11,9 @@ import {
 import { moneyToMinor } from "../utils/bookingPolicy.js";
 import { SupabaseRepo, Sport, CourtStatus } from "../models/supabaseRepo.js";
 import { selectedVenue } from "../middleware/venue.js";
+import { usesSqlRules } from "../models/matchLifecycleRepo.js";
 import { supabaseAdmin } from "../lib/supabase.js";
-import { serviceLocation, areaName } from "../config/locations.js";
+import { serviceLocation } from "../config/locations.js";
 import { parseAreas } from "../utils/search.js";
 
 const sports: Sport[] = ["cricket", "football", "padel", "badminton"];
@@ -54,6 +55,14 @@ function photos(value: unknown, ownerId: string): string[] {
     throw new VenueError(400, "Select photos uploaded to your venue account.");
   return [...new Set(value)];
 }
+/** Null while the owner has not set a price yet. */
+function hourlyPrice(value: unknown): number | null {
+  if (value === null || value === "") return null;
+  const price = Number(value);
+  if (!/^\d+(\.\d{1,2})?$/.test(String(value)) || !(price > 0 && price <= 1000000))
+    throw new VenueError(400, "Enter an hourly price in PKR above 0, with up to two decimal places.");
+  return price;
+}
 export function parseSpace(body: any, ownerId: string) {
   const sport = body.sport as Sport;
   if (!sports.includes(sport))
@@ -84,6 +93,7 @@ export function parseSpace(body: any, ownerId: string) {
     isIndoor: body.isIndoor ?? false,
     playerCapacity,
     photoUrls: photos(body.photoUrls, ownerId),
+    ...(body.price === undefined ? {} : { price: hourlyPrice(body.price) }),
   };
   return {
     name: text(body.name, "Playing space name", 80, true),
@@ -92,12 +102,13 @@ export function parseSpace(body: any, ownerId: string) {
     ...details,
   };
 }
-export function parseVenue(body: any, ownerId: string) {
+/** A draft only needs a name. The rest is checked when the owner submits the venue for approval. */
+export function parseVenue(body: any, ownerId: string, draft = false) {
   const cityId =
-    body.cityId ?? (/lahore/i.test(body.location || "") ? "lahore" : "");
-  const areaId = body.areaId ?? "";
-  const { city, area } = serviceLocation(cityId, areaId);
-  if (!city || (body.cityId !== undefined && !area))
+    body.cityId ?? (draft || /lahore/i.test(body.location || "") ? "lahore" : "");
+  const { city, area, subArea } = serviceLocation(cityId, body.areaId, body.subAreaId);
+  const unknown = Boolean((body.areaId && !area) || (body.subAreaId && !subArea));
+  if (!city || unknown || (!draft && body.cityId !== undefined && !area))
     throw new VenueError(400, "Select an available city and area.");
   const latitude = body.latitude == null ? null : Number(body.latitude);
   const longitude = body.longitude == null ? null : Number(body.longitude);
@@ -122,24 +133,27 @@ export function parseVenue(body: any, ownerId: string) {
   )
     throw new VenueError(400, `Place the venue pin inside ${city.name}.`);
   if (
-    !Array.isArray(body.sports) ||
-    !body.sports.length ||
-    body.sports.some((s: Sport) => !sports.includes(s))
+    body.sports !== undefined &&
+    (!Array.isArray(body.sports) ||
+      (!draft && !body.sports.length) ||
+      body.sports.some((s: Sport) => !sports.includes(s)))
   )
     throw new VenueError(400, "Choose at least one supported sport.");
   const details: VenueDetails = {
     cityId,
-    areaId,
+    areaId: area?.id ?? "",
+    subAreaId: subArea?.id ?? "",
     latitude,
     longitude,
-    description: text(body.description, "Description", 1500),
+    description: text(body.description, "Description", 1500, !draft && body.sports === undefined),
     photoUrls: photos(body.photoUrls, ownerId),
   };
   return {
     hubName: text(body.name, "Venue name", 100, true),
-    location: text(body.location, "Street address", 200, true),
-    contactNumber: text(body.contactNumber, "Contact number", 30, true),
-    sports: [...new Set(body.sports)] as Sport[],
+    location: text(body.location, "Street address", 200, !draft),
+    contactNumber: text(body.contactNumber, "Contact number", 30, !draft),
+    // The app leaves this out, because a venue's sports come from its courts.
+    sports: body.sports && ([...new Set(body.sports)] as Sport[]),
     ...details,
   };
 }
@@ -260,6 +274,7 @@ async function ownerVenue(owner: string) {
     photoUrls: profile.photoUrls,
     cityId: profile.cityId || "",
     areaId: profile.areaId || "",
+    subAreaId: profile.subAreaId || "",
     spaces,
     slots,
   };
@@ -272,30 +287,10 @@ function chosenSport(req: Request): Sport | undefined {
   return sport;
 }
 export const VenueController = {
-  /** GET /api/locations/areas. The areas that have upcoming matches or approved venues. */
-  areasInUse: venueHandler(async (req) => {
-    const sport = chosenSport(req);
-    const [matches, hubs] = await Promise.all([
-      SupabaseRepo.getMatches({ sport }),
-      VenueRepo.publicHubs(sport),
-    ]);
-    const areas = new Map<string, { name: string; matches: number; venues: number }>();
-    const count = (name: string, kind: "matches" | "venues") => {
-      if (!name) return;
-      const area = areas.get(name) ?? { name, matches: 0, venues: 0 };
-      area[kind]++;
-      areas.set(name, area);
-    };
-    matches.forEach((match) => count(areaName(match.area), "matches"));
-    hubs.forEach((hub) => count(hub.areaLabel || areaName(hub.location), "venues"));
-    return {
-      areas: [...areas.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })),
-    };
-  }),
   browse: venueHandler(async (req) => {
     const sport = chosenSport(req);
     const areas = req.query.areas === undefined ? [] : parseAreas(req.query.areas);
-    if (!areas) throw new VenueError(400, "Choose up to 20 areas.");
+    if (!areas) throw new VenueError(400, "Choose up to 100 areas.");
     return {
       hubs: await VenueRepo.publicHubs(
         sport,
@@ -313,11 +308,13 @@ export const VenueController = {
   own: venueHandler(async (req) => ({
     hub: await ownerVenue(selectedVenue(req)),
   })),
+  /** A live venue stays complete. Until then the owner can save a draft and continue later. */
   saveVenue: venueHandler(async (req) => {
-    await VenueRepo.saveDetails(
-      selectedVenue(req),
-      parseVenue(req.body, req.auth!.userId),
-    );
+    const current = await VenueRepo.details(selectedVenue(req));
+    const input = parseVenue(req.body, req.auth!.userId, !current.is_verified);
+    if (current.is_verified && usesSqlRules() && input.latitude === null)
+      throw new VenueError(400, "Place the map pin.");
+    await VenueRepo.saveDetails(selectedVenue(req), input);
     return { hub: await ownerVenue(selectedVenue(req)) };
   }),
   saveSpace: venueHandler(async (req) => {
@@ -354,17 +351,18 @@ export const VenueController = {
       id: venue.user_id,
       name: venue.hub_name,
       isVerified: venue.is_verified,
+      status: venue.approval_status,
     })),
   })),
   addVenue: venueHandler(async (req) => {
     const owner = req.auth!.userId;
-    const input = parseVenue(req.body, owner);
+    const input = parseVenue(req.body, owner, true);
     const venues = await SupabaseRepo.getVenuesByOwner(owner);
     if (!venues.length) throw new VenueError(400, "Complete your first venue setup before adding another.");
     if (venues.length >= 20) throw new VenueError(409, "You can add up to 20 venues.");
     if (venues.some((venue) => venue.hub_name.trim().toLowerCase() === input.hubName.toLowerCase()))
       throw new VenueError(409, "You already have a venue with this name.");
-    const id = await SupabaseRepo.addVenue(owner, input);
+    const id = await SupabaseRepo.addVenue(owner, { ...input, sports: input.sports ?? [] });
     await VenueRepo.saveDetails(id, input);
     return { hub: await ownerVenue(id) };
   }, 201),

@@ -1,5 +1,6 @@
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
+import { useUnsavedForm } from "../../store/useUnsavedStore";
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -103,6 +104,7 @@ export default function CaptainSetupScreen() {
   const [teamNameError, setTeamNameError] = useState<string | undefined>();
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useUnsavedForm(Boolean(teamName.trim()) && !isSubmitting);
 
   const validate = (): boolean => {
     let isValid = true;

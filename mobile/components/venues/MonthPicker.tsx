@@ -9,17 +9,18 @@ interface Props {
   /** YYYY-MM-DD, or null while no day is chosen. */
   value: string | null;
   today: string;
+  firstDate?: string;
   lastDate: string;
   onChange: (date: string) => void;
 }
 
-/** One month at a time. Days before today and after `lastDate` cannot be chosen. */
-export function MonthPicker({ value: chosen, today, lastDate, onChange }: Props) {
+/** One month at a time. Days before `firstDate` and after `lastDate` cannot be chosen. */
+export function MonthPicker({ value: chosen, today, firstDate = today, lastDate, onChange }: Props) {
   const [month, setMonth] = useState((chosen ?? today).slice(0, 7));
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 8, width: "100%", maxWidth: 380 }}>
       <View style={ui.monthRow}>
-        <MonthButton label="Previous month" icon="chevron-back" disabled={month <= today.slice(0, 7)} onPress={() => setMonth((m) => moveMonth(m, -1))} />
+        <MonthButton label="Previous month" icon="chevron-back" disabled={month <= firstDate.slice(0, 7)} onPress={() => setMonth((m) => moveMonth(m, -1))} />
         <Text style={styles.heading}>{monthLabel(month)}</Text>
         <MonthButton label="Next month" icon="chevron-forward" disabled={month >= lastDate.slice(0, 7)} onPress={() => setMonth((m) => moveMonth(m, 1))} />
       </View>
@@ -33,7 +34,7 @@ export function MonthPicker({ value: chosen, today, lastDate, onChange }: Props)
           <View key={index} style={ui.week}>
             {week.map((value, cell) => {
               if (!value) return <View key={cell} style={ui.day} />;
-              const outside = value < today || value > lastDate;
+              const outside = value < firstDate || value > lastDate;
               const selected = value === chosen;
               return (
                 <Pressable
@@ -71,7 +72,7 @@ const ui = StyleSheet.create({
   monthButton: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.border },
   week: { flexDirection: "row", gap: 4 },
   weekday: { flex: 1, textAlign: "center", color: COLORS.textSecondary, fontSize: 11, fontWeight: "700" },
-  day: { flex: 1, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  day: { flex: 1, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   today: { borderWidth: 1, borderColor: COLORS.brandPrimary },
   selectedDay: { backgroundColor: COLORS.brandPrimary },
 });

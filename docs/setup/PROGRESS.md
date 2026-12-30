@@ -72,7 +72,22 @@ From the project root:
   54 of 54 test files pass; two people choosing one slot checked live. The keyboard still needs a check on the phone
 - [x] The footer stays on every signed-in page, and one tap closes the open pages. The assistant finds venues by saved area as well as
   written address (Shadman finds Lawrence Cricket Ground). 55 of 55 test files pass (2026-12-30)
+- [x] Lahore main areas with sub-areas, 25 seeded venues and 16 seeded matches, grouped map pins and the "Discard changes?" question
 - [ ] Render, `eas init`, then the first APK. The splash image needs `expo-splash-screen` (not installed)
+
+## Venue approval and hourly booking (2026-12-30)
+Migrations 20261230000009 and 20261230000010 are applied. 57 of 57 test files pass.
+- [x] Venue setup in four steps (Details, Courts, Opening hours, Review and submit). Every step saves a draft. "Submit for approval" stays
+  off until nothing is missing, and the server checks the same list
+- [x] The admin sees the owner, details, pin, courts, prices, photos and hours, and decides on the venue and on each court with a reason
+- [x] A new court, or a changed sport, hides only that court until it is approved. A changed name, area, address or pin hides the whole venue
+  until it is approved again. Hours, prices and closed dates need no approval. Bookings that exist stay valid
+- [x] One-hour slots on the hour, one or more in a row on one court. The database refuses any overlap and works out the total. Old 90-minute
+  bookings stay valid and still block the hours they touch. Old slot prices were changed to an hourly price, rounded to Rs. 50
+- [x] Booking tabs (New, In progress, History) for players and owners, with venue, court and date filters for owners
+- [x] Checked in real browsers with the nine test accounts at 320, 360, 412 px and desktop. Test venues were labelled "Flow Test" and removed
+- Area names come from OpenStreetMap and Federal Board of Revenue area lists. Two real venues lie just outside the outline of their area:
+  Lawrence Cricket Ground (Shadman) and Lahore Railway Cricket Grounds (Garhi Shahu). Ravi Road and Ferozepur Road have no outline to check
 
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed

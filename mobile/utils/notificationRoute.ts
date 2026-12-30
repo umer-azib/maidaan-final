@@ -1,9 +1,9 @@
 import type { InAppNotification } from '../services/notificationService';
 
-type Target = Pick<InAppNotification, 'type' | 'matchId' | 'roomId' | 'bookingId'>;
+type Target = Pick<InAppNotification, 'type' | 'matchId' | 'roomId' | 'bookingId' | 'venueId'>;
 
 /** The screen a notification opens. The list, the banner and browser alerts all use this. */
-export function notificationRoute({ type, matchId, roomId, bookingId }: Target): string {
+export function notificationRoute({ type, matchId, roomId, bookingId, venueId }: Target): string {
   switch (type) {
     case 'CHAT_MESSAGE':
       return roomId ? `/chat/${roomId}` : '/chat';
@@ -22,7 +22,8 @@ export function notificationRoute({ type, matchId, roomId, bookingId }: Target):
       return bookingId ? `/bookings/${bookingId}` : '/bookings';
     case 'VENUE_APPROVED':
     case 'VENUE_REJECTED':
-      return '/hub/verification';
+    case 'VENUE_CHANGES_NEEDED':
+      return venueId ? `/hub/verification?venueId=${venueId}` : '/hub/verification';
     case 'CAPTAIN_ACCESS':
       return '/captain/dashboard';
     default:

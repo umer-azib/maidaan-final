@@ -33,6 +33,7 @@ export interface PlayerProfile {
   phone?: string;
   cityId?: string;
   areaId?: string;
+  subAreaId?: string;
   avatarUrl?: string;
   userId: string;
   preferredSports: Sport[];
@@ -56,6 +57,7 @@ export interface CaptainProfile {
 export interface HubOwnerProfile {
   cityId?: string;
   areaId?: string;
+  subAreaId?: string;
   userId: string;
   hubName: string;
   location: string;
@@ -68,6 +70,7 @@ export interface HubOwnerProfile {
 export type CourtStatus = 'AVAILABLE' | 'LIMITED' | 'UNAVAILABLE';
 
 export interface HubCourt {
+  approvalStatus?: import('./venue').ApprovalStatus;
   id: string;
   name: string;
   sport: Sport;
@@ -132,7 +135,7 @@ export interface AppNotification {
   roleContext?: Role;
 }
 
-export type HubVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type HubVerificationStatus = 'PENDING' | 'APPROVED' | 'CHANGES_NEEDED' | 'REJECTED';
 
 export interface HubDashboardSummary {
   hub: {

@@ -1,3 +1,5 @@
+import { lahoreAreas, type MainArea, type MapBox, type SubArea } from "./lahoreAreas.js";
+
 // Launch coverage. Enable another city here when its venue coverage is ready.
 export interface ServiceCity {
   id: string;
@@ -6,106 +8,13 @@ export interface ServiceCity {
   latitude: number;
   longitude: number;
   bounds: { south: number; north: number; west: number; east: number };
-  areas: { id: string; name: string; aliases: string[] }[];
+  areas: MainArea[];
 }
-const names = [
-  "Gulberg",
-  "Gulberg I",
-  "Gulberg II",
-  "Gulberg III",
-  "Gulberg IV",
-  "Gulberg V",
-  "DHA Phase 1",
-  "DHA Phase 2",
-  "DHA Phase 3",
-  "DHA Phase 4",
-  "DHA Phase 5",
-  "DHA Phase 6",
-  "DHA Phase 7",
-  "DHA Phase 8",
-  "DHA Phase 9",
-  "DHA Phase 9 Prism",
-  "DHA Phase 11 Rahbar",
-  "Johar Town",
-  "Johar Town Phase 1",
-  "Johar Town Phase 2",
-  "Model Town",
-  "Model Town Extension",
-  "Faisal Town",
-  "Garden Town",
-  "Muslim Town",
-  "Allama Iqbal Town",
-  "Lahore Cantt",
-  "Cavalry Ground",
-  "Askari 1",
-  "Askari 5",
-  "Askari 9",
-  "Askari 10",
-  "Askari 11",
-  "Bahria Town",
-  "Bahria Orchard",
-  "Lake City",
-  "Valencia",
-  "Wapda Town",
-  "Punjab University Housing Society",
-  "PCSIR Housing Scheme",
-  "PIA Housing Society",
-  "NFC Housing Society",
-  "Township",
-  "Green Town",
-  "Quaid-e-Azam Industrial Estate",
-  "Samanabad",
-  "Ichhra",
-  "Shadman",
-  "Shadbagh",
-  "Shalimar",
-  "Baghbanpura",
-  "Mughalpura",
-  "Harbanspura",
-  "Tajpura",
-  "Dharampura",
-  "Garhi Shahu",
-  "Gawalmandi",
-  "Anarkali",
-  "Walled City",
-  "Ravi Road",
-  "Shahdara",
-  "Badami Bagh",
-  "Islampura",
-  "Krishan Nagar",
-  "Sant Nagar",
-  "Bilal Ganj",
-  "Gulshan-e-Ravi",
-  "Sabzazar",
-  "Awan Town",
-  "Mustafa Town",
-  "Marghzar Colony",
-  "Saidpur",
-  "Thokar Niaz Baig",
-  "Ali Town",
-  "Chung",
-  "Raiwind",
-  "Jubilee Town",
-  "LDA Avenue",
-  "Izmir Town",
-  "EME Society",
-  "Pak Arab Housing Society",
-  "State Life Housing Society",
-  "Sui Gas Housing Society",
-  "Paragon City",
-  "Eden City",
-  "Bedian Road",
-  "Barki Road",
-  "Jallo",
-  "Bata Pur",
-  "Manawan",
-  "Al Rehman Garden",
-  "Al Kabir Town",
-  "Khayaban-e-Amin",
-  "Ferozepur Road",
-  "Raiwind Road",
-  "Multan Road",
-];
+/** A main area, and its phase, block or sector when that is known. */
+export interface Place {
+  area: MainArea;
+  subArea?: SubArea;
+}
 export const serviceCities: ServiceCity[] = [
   {
     id: "lahore",
@@ -114,20 +23,7 @@ export const serviceCities: ServiceCity[] = [
     latitude: 31.5204,
     longitude: 74.3587,
     bounds: { south: 31.15, north: 31.75, west: 74.05, east: 74.65 },
-    areas: names.map((name) => ({
-      id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      name,
-      aliases:
-        name === "Lahore Cantt"
-          ? ["Cantt", "Cantonment"]
-          : name === "Punjab University Housing Society"
-            ? ["PU Society"]
-            : name === "DHA Phase 11 Rahbar"
-              ? ["DHA Rahbar", "DHA Phase XI"]
-              : name === "Johar Town"
-                ? ["Johar"]
-                : [],
-    })),
+    areas: lahoreAreas,
   },
 ];
 export const normalizeLocation = (value: string) =>
@@ -135,48 +31,69 @@ export const normalizeLocation = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-export function serviceLocation(cityId: unknown, areaId?: unknown) {
-  const city = serviceCities.find((c) => c.enabled && c.id === cityId);
-  const area = city?.areas.find((a) => a.id === areaId);
-  return { city, area };
-}
-export function locationText(cityId: string, areaId: string) {
-  const { city, area } = serviceLocation(cityId, areaId);
-  return city && area ? `${area.name}, ${city.name}` : "";
-}
 
-const NUMERALS: Record<string, string> = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", xi: "11" };
+/** Finds a main area or a sub-area by id. */
+export function findPlace(cityId: unknown, id: unknown): Place | undefined {
+  if (!id) return undefined;
+  for (const area of serviceCities.find((c) => c.enabled && c.id === cityId)?.areas ?? []) {
+    if (area.id === id) return { area };
+    const subArea = area.subAreas.find((sub) => sub.id === id);
+    if (subArea) return { area, subArea };
+  }
+  return undefined;
+}
+/** The city, main area and sub-area. A sub-area id is also accepted as the area. */
+export function serviceLocation(cityId: unknown, areaId?: unknown, subAreaId?: unknown) {
+  const city = serviceCities.find((c) => c.enabled && c.id === cityId);
+  const place = findPlace(cityId, areaId);
+  const subArea = place?.subArea ?? place?.area.subAreas.find((sub) => sub.id === subAreaId);
+  return { city, area: place?.area, subArea };
+}
+/** "DHA Phase 5", "Saddar, Cantt" or "Shadman". */
+export function placeName({ area, subArea }: Partial<Place>): string {
+  if (!subArea) return area?.name ?? "";
+  return normalizeLocation(subArea.name).startsWith(normalizeLocation(area!.name)) ? subArea.name : `${subArea.name}, ${area!.name}`;
+}
+/** True when a saved place is in one of the chosen areas. A main area includes all of its sub-areas. */
+export const inChosenAreas = (place: { areaId?: string | null; subAreaId?: string | null }, chosen: string[]) =>
+  !chosen.length || chosen.some((id) => id === place.areaId || id === place.subAreaId);
+export const isInBox = ([south, west, north, east]: MapBox, latitude: number, longitude: number) =>
+  latitude >= south && latitude <= north && longitude >= west && longitude <= east;
+
+const NUMERALS: Record<string, string> = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10", xi: "11", xii: "12", xiii: "13" };
+/** Whole words between spaces, with "III" read as "3". */
+const words = (text: string) => ` ${normalizeLocation(text).split(" ").map((word) => NUMERALS[word] ?? word).join(" ")} `;
+
 /** True when a venue is in the place someone asked for, by its saved area or its written address. */
-export function isInPlace(venue: { city_id?: string | null; area_id?: string | null; location: string }, place: string) {
-  const words = (text: string) =>
-    ` ${normalizeLocation(text).split(" ").map((word) => NUMERALS[word] ?? word).join(" ")} `;
+export function isInPlace(venue: { city_id?: string | null; area_id?: string | null; sub_area_id?: string | null; location: string }, place: string) {
   const wanted = words(place).replace(/ (lahore|pakistan)(?= )/g, "");
-  const { city, area } = serviceLocation(venue.city_id || "lahore", venue.area_id);
+  const { city, area, subArea } = serviceLocation(venue.city_id || "lahore", venue.area_id, venue.sub_area_id);
   if (!wanted.trim()) return Boolean(city);
   const asked = areaForAddress("lahore", place);
-  return (
-    Boolean(asked && asked === area) ||
-    [venue.location, area?.name ?? "", ...(area?.aliases ?? [])].some((text) => words(text).includes(wanted))
-  );
+  if (asked && area === asked.area && (!asked.subArea || asked.subArea === subArea)) return true;
+  return [venue.location, ...[area, subArea].flatMap((item) => (item ? [item.name, ...item.aliases] : []))].some((text) => words(text).includes(wanted));
 }
 
-/** One name per area, so "Model Town, Lahore" and "model town" are the same place. */
-export function areaName(text: string): string {
-  return areaForAddress("lahore", text)?.name ?? text.replace(/,?\s*lahore\s*$/i, "").trim();
+/**
+ * Finds a known area named in an address, preferring the most specific name.
+ * This is a text suggestion, not a boundary check. A block such as "Ravi Block" only counts with its main area.
+ */
+export function areaForAddress(cityId: unknown, address: string): Place | undefined {
+  const text = words(address);
+  const mentions = (item: SubArea) =>
+    [item.name, ...item.aliases].map(words).filter((name) => text.includes(name)).sort((a, b) => b.length - a.length)[0]?.length ?? 0;
+  const city = serviceCities.find((c) => c.enabled && c.id === cityId);
+  const found = (city?.areas ?? []).flatMap((area) => {
+    const main = mentions(area);
+    return [
+      { place: { area } as Place, length: main },
+      ...area.subAreas.map((subArea) => ({ place: { area, subArea }, length: /Block$/.test(subArea.name) && !main ? 0 : mentions(subArea) && mentions(subArea) + main })),
+    ];
+  });
+  return found.filter((item) => item.length).sort((a, b) => b.length - a.length)[0]?.place;
 }
-
-// Match complete area names in an address, preferring the most specific name.
-// This is a text suggestion, not a geocoded boundary check.
-export function areaForAddress(cityId: unknown, address: string) {
-  const { city } = serviceLocation(cityId);
-  const text = ` ${normalizeLocation(address)} `;
-  return city?.areas
-    .flatMap((area) =>
-      [area.name, ...area.aliases].map((name) => ({
-        area,
-        name: normalizeLocation(name),
-      })),
-    )
-    .sort((a, b) => b.name.length - a.name.length)
-    .find(({ name }) => text.includes(` ${name} `))?.area;
+/** The saved ids for an area written as text. */
+export function placeIds(text: string): { areaId: string | null; subAreaId: string | null } {
+  const place = areaForAddress("lahore", text);
+  return { areaId: place?.area.id ?? null, subAreaId: place?.subArea?.id ?? null };
 }

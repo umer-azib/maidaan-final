@@ -14,6 +14,7 @@ import {AppearanceSync,useThemeColors} from '../components/theme/AppearanceContr
 import {InvitePopup} from '../components/invites/InvitePopup';
 import {InboxBanner} from '../components/notifications/InboxBanner';
 import {ScreenLoading} from '../components/ui/ScreenLoading';
+import {DiscardDialog} from '../components/ui/DiscardDialog';
 import {AppFooter,useSidebar} from '../components/navigation/AppFooter';
 
 // Disable experimental native screen transitions in Expo Go to avoid makeMutable crash
@@ -97,6 +98,7 @@ export default function RootLayout() {
         <AppFooter />
       </View>
       <AppGuide />
+      <DiscardDialog />
       <InboxBanner />
       <InvitePopup />
       </View>

@@ -21,7 +21,8 @@ import { profileService } from "../../services/profileService";
 import { teamService } from "../../services/teamService";
 import { slotService } from "../../services/slotService";
 import { RuleError } from "../../services/matchLifecycleService";
-import { addDays, dayLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
+import { useUnsavedForm } from "../../store/useUnsavedStore";
+import { addDays, dayLabel, hoursLabel, pakistanToday, rupees, slotsTotal, slotTime } from "../../utils/venueCalendar";
 import { MonthPicker } from "../../components/venues/MonthPicker";
 import { TimePicker } from "../../components/venues/TimePicker";
 import { SlotPickerModal } from "../../components/venues/SlotPickerModal";
@@ -116,8 +117,11 @@ interface ChosenSlot {
   /** Set when the slot is already booked by this person. */
   bookingId?: string;
   courtId?: string;
+  /** The start of every chosen hour. */
+  starts: string[];
   startsAt: string;
-  endsAt?: string;
+  endsAt: string;
+  /** The total for all hours. */
   price: number;
   sport: Sport;
   venueName: string;
@@ -125,19 +129,20 @@ interface ChosenSlot {
   location: string;
   area?: string;
 }
-type SlotParams = Partial<Record<keyof ChosenSlot, string>>;
+type SlotParams = Partial<Record<Exclude<keyof ChosenSlot, "starts">, string>>;
 
 /** A slot chosen on a venue page or in My bookings. */
 function slotFromParams(params: SlotParams): ChosenSlot | null {
-  const { bookingId, courtId, startsAt, sport } = params;
-  if (!(bookingId || courtId) || !startsAt || Number.isNaN(Date.parse(startsAt)) || !sport || !(sport in SPORTS_CONFIG)) return null;
+  const { bookingId, courtId, endsAt, sport } = params;
+  const starts = params.startsAt?.split(",") ?? [];
+  if (!(bookingId || courtId) || !starts.length || !endsAt || [...starts, endsAt].some((time) => Number.isNaN(Date.parse(time))) || !sport || !(sport in SPORTS_CONFIG)) return null;
   return {
-    bookingId, courtId, startsAt, endsAt: params.endsAt, price: Number(params.price), sport: sport as Sport,
+    bookingId, courtId, starts, startsAt: starts[0], endsAt, price: Number(params.price), sport: sport as Sport,
     venueName: params.venueName ?? "", courtName: params.courtName ?? "", location: params.location ?? "", area: params.area,
   };
 }
 /** The server refused the slot itself, so another one has to be chosen. */
-const SLOT_PROBLEMS = ["SLOT_TAKEN", "SLOT_GONE", "SLOT_PASSED", "SLOT_CLOSED", "NO_PRICE", "PRICE_CHANGED", "OWN_VENUE", "DATE_OUT_OF_RANGE"];
+const SLOT_PROBLEMS = ["SLOT_TAKEN", "SLOT_GONE", "SLOT_PASSED", "SLOT_CLOSED", "NO_PRICE", "PRICE_CHANGED", "OWN_VENUE", "DATE_OUT_OF_RANGE", "INVALID_SLOTS", "NOT_IN_A_ROW", "NOT_FOUND"];
 
 export default function CreateMatchScreen() {
   const params = useLocalSearchParams<SlotParams>();
@@ -257,6 +262,14 @@ export default function CreateMatchScreen() {
       clearTimeout(timer);
     };
   }, [area, date, time, sport]);
+
+  // The first values are the starting point. Anything else is unsaved input.
+  const input = JSON.stringify([sport, title, format, typedDate, typedTime, duration, groundName, typedArea, totalSlots, slotsOpen, skillLevel, feePerPlayer, description, venueNotes, slot, typesVenue]);
+  const [startInput, setStartInput] = useState<string | null>(input);
+  React.useEffect(() => {
+    if (startInput === null) setStartInput(input);
+  }, [startInput, input]);
+  useUnsavedForm(!createdFixture && startInput !== null && input !== startInput);
 
   // Handle Sport Change: updates defaults intelligently
   const handleSelectSport = (newSport: Sport) => {
@@ -395,6 +408,7 @@ export default function CreateMatchScreen() {
     setVenueNotes("");
     setFormErrors({});
     setCreatedFixture(null);
+    setStartInput(null);
   };
 
   const handlePublishMatch = async () => {
@@ -457,7 +471,7 @@ export default function CreateMatchScreen() {
         };
         const { matchId } = slot.bookingId
           ? await slotService.addMatch(slot.bookingId, details)
-          : await slotService.reserve({ courtId: slot.courtId!, startsAt: slot.startsAt, price: slot.price }, details);
+          : await slotService.reserve({ courtId: slot.courtId!, startsAt: slot.starts, total: slot.price }, details);
         setCreatedFixture({
           id: matchId!,
           title: details.title,
@@ -688,9 +702,9 @@ export default function CreateMatchScreen() {
                     ["Area", area],
                     ["Court", slot.courtName],
                     ["Date", dayLabel(date)],
-                    ["Start time", slotTime(slot.startsAt)],
-                    ["Duration", slot.endsAt ? `${Math.round((Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 60_000)} minutes` : ""],
-                    ["Slot price", `Rs. ${slot.price.toLocaleString("en-PK")}, pay at venue`],
+                    ["Time", `${slotTime(slot.startsAt)} to ${slotTime(slot.endsAt)}`],
+                    ["Duration", hoursLabel((Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 3600_000)],
+                    ["Total", `${rupees(slot.price)}, pay at venue`],
                   ] as const
                 ).map(([label, value]) =>
                   value ? (
@@ -1147,9 +1161,10 @@ export default function CreateMatchScreen() {
           <SlotPickerModal
             sport={sport}
             onClose={() => setPickingSlot(false)}
-            onChoose={(venue, { court, slot: free }) => {
+            onChoose={(venue, { court, slots }) => {
               setSlot({
-                courtId: court.id, startsAt: free.startsAt, endsAt: free.endsAt, price: free.price, sport: court.sport,
+                courtId: court.id, starts: slots.map((item) => item.startsAt), startsAt: slots[0].startsAt, endsAt: slots[slots.length - 1].endsAt,
+                price: slotsTotal(slots), sport: court.sport,
                 venueName: venue.name, courtName: court.name, location: venue.location, area: venue.areaLabel,
               });
               setTypesVenue(false);

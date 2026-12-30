@@ -6,6 +6,7 @@ import { Ionicons } from "../theme/Icons";
 import { Platform, Pressable, Text, View, useWindowDimensions } from "../theme/Primitives";
 import { useThemeColors } from "../theme/AppearanceControls";
 import { useAuthStore } from "../../store/useAuthStore";
+import { useUnsavedStore } from "../../store/useUnsavedStore";
 import { useInboxStore } from "../../store/useInboxStore";
 import { badgeLabel } from "../../utils/notificationRoute";
 import { FOOTER_TABS, openTab, showsFooter, type NavState } from "../../utils/footer";
@@ -69,7 +70,7 @@ export function AppFooter() {
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
             accessibilityLabel={badge ? `${title}, ${unreadMessages} unread` : title}
-            onPress={() => open(name)}
+            onPress={() => useUnsavedStore.getState().ask(() => open(name))}
             style={
               sidebar
                 ? { height: 56, marginVertical: 5, borderRadius: 12, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 16, backgroundColor: focused ? "rgba(232,93,38,0.12)" : "transparent" }

@@ -24,7 +24,7 @@ test("migrations give only the backend role table access on a new Supabase proje
       cross join (values ('anon'),('authenticated'),('service_role')) r(role)
       cross join (values ('SELECT'),('INSERT'),('UPDATE'),('DELETE')) p(privilege)
       where n.nspname = 'public' and c.relkind = 'r'`);
-    assert.equal(new Set(rows.map((row) => row.name)).size, 28);
+    assert.equal(new Set(rows.map((row) => row.name)).size, 29);
     assert.deepEqual(rows.filter((row) => row.allowed !== (row.role === "service_role")), []);
   } finally {
     await db.close();

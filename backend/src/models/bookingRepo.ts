@@ -84,7 +84,48 @@ export function publicBooking(b: Booking) {
     ),
   };
 }
+export type BookingTab = "NEW" | "IN_PROGRESS" | "HISTORY";
+export interface BookingFilter {
+  tab: BookingTab;
+  venueId?: string;
+  courtId?: string;
+  /** YYYY-MM-DD, Pakistan time. */
+  date?: string;
+}
 export const BookingRepo = {
+  /** One tab of a person's own bookings, or of the bookings at an owner's venues. The time decides the tab. */
+  async tab(actor: string, scope: "customer" | "owner", { tab, venueId, courtId, date }: BookingFilter) {
+    const now = new Date().toISOString();
+    let query = supabaseAdmin
+      .from("venue_bookings")
+      .select("*, hub_courts!inner(id, name, sport, hub_owner_id), matches(id, title, status)")
+      .eq(scope === "owner" ? "owner_id" : "customer_id", actor)
+      .order("starts_at", { ascending: tab !== "HISTORY" })
+      .limit(200);
+    if (tab === "HISTORY") query = query.or(`ends_at.lte.${now},status.in.(CANCELLED,EXPIRED),and(status.eq.PAYMENT_PENDING,hold_expires_at.lte.${now})`);
+    else {
+      query = query.gt("ends_at", now).or(`status.eq.CONFIRMED,and(status.eq.PAYMENT_PENDING,hold_expires_at.gt.${now})`);
+      query = tab === "NEW" ? query.gt("starts_at", now) : query.lte("starts_at", now);
+    }
+    if (venueId) query = query.eq("hub_courts.hub_owner_id", venueId);
+    if (courtId) query = query.eq("court_id", courtId);
+    if (date) {
+      const start = Date.parse(`${date}T00:00:00+05:00`);
+      query = query.gte("starts_at", new Date(start).toISOString()).lt("starts_at", new Date(start + 86400_000).toISOString());
+    }
+    const { data, error } = await query;
+    if (error) check(error);
+    return (data || []).map(({ hub_courts: court, matches, ...row }: any) => ({
+      ...publicBooking(expire(row as Booking)),
+      hours: (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 3600_000,
+      courtId: court.id as string,
+      courtName: court.name as string,
+      venueId: court.hub_owner_id as string,
+      sport: court.sport as string,
+      // The live match comes first, then the last one that was played or cancelled.
+      match: ([...matches].sort((a: any, b: any) => Number(b.status !== "CANCELLED") - Number(a.status !== "CANCELLED"))[0] ?? null) as { id: string; title: string; status: string } | null,
+    }));
+  },
   async hasSlotHistory(ids: string[]): Promise<boolean> {
     if (!ids.length) return false;
     if (allowsMemoryStores())

@@ -4,7 +4,7 @@ import test from 'node:test';
 import app from '../src/app.js';
 import { SupabaseRepo } from '../src/models/supabaseRepo.js';
 import { matchesSearch } from '../src/utils/search.js';
-import { isInPlace } from '../src/config/locations.js';
+import { isInPlace, placeName, serviceLocation } from '../src/config/locations.js';
 import { hubDiscoveryNode } from '../src/agents/nodes/hubDiscoveryNode.js';
 import { venues } from '../scripts/testData/content.js';
 import { realPhone } from '../src/utils/publicContact.js';
@@ -41,6 +41,7 @@ test('one search box finds sport, title, team, captain, venue and area', async (
 
 test('filters for day, level, area and open spots work alone and together', async () => {
   assert.deepEqual(await titles('date=2099-03-06'), ['Morning doubles']);
+  assert.deepEqual(await titles('date=2099-03-05&dateTo=2099-03-06'), ['Tape ball night', 'Morning doubles']);
   assert.deepEqual(await titles('skillLevel=beginner'), ['Tape ball night']);
   assert.deepEqual(await titles('area=gulberg'), ['Morning doubles']);
   assert.deepEqual(await titles('openSlots=2'), ['Morning doubles']);
@@ -49,7 +50,7 @@ test('filters for day, level, area and open spots work alone and together', asyn
 });
 
 test('bad filters are refused with a clear message', async () => {
-  for (const query of ['date=tomorrow', 'openSlots=many', 'openSlots=-1', 'q=' + 'x'.repeat(101)])
+  for (const query of ['date=tomorrow', 'date=2099-03-06&dateTo=2099-03-05', 'openSlots=many', 'openSlots=-1', 'q=' + 'x'.repeat(101)])
     assert.equal((await fetch(`${base}/api/matches?${query}`, { headers: { Authorization: `Bearer test_token:${captain}:c@example.com` } })).status, 400, query);
 });
 
@@ -59,16 +60,16 @@ test('words may be in any order, in any language', () => {
   assert.equal(matchesSearch(['Pure Padel'], 'pure cricket'), false);
 });
 
-test('several areas can be chosen, by their whole name', async () => {
-  assert.deepEqual(await titles('areas=' + encodeURIComponent('DHA Phase 4')), ['Tape ball night']);
-  assert.deepEqual(await titles('areas=' + encodeURIComponent('DHA Phase 4|Gulberg III')), ['Tape ball night', 'Morning doubles']);
-  assert.deepEqual(await titles('sport=padel&areas=' + encodeURIComponent('DHA Phase 4')), []);
+test('main areas and sub-areas can be chosen together', async () => {
+  const areas = (ids: string) => 'areas=' + encodeURIComponent(ids);
+  assert.deepEqual(await titles(areas('dha-phase-4')), ['Tape ball night']);
+  assert.deepEqual(await titles(areas('dha')), ['Tape ball night'], 'a main area includes its sub-areas');
+  assert.deepEqual(await titles(areas('dha-phase-5')), []);
+  assert.deepEqual(await titles(areas('dha-phase-4|gulberg-iii')), ['Tape ball night', 'Morning doubles']);
+  assert.deepEqual(await titles('sport=padel&' + areas('dha')), []);
   assert.deepEqual(await titles('areas='), ['Tape ball night', 'Morning doubles']);
   const headers = { Authorization: `Bearer test_token:${captain}:c@example.com` };
-  assert.equal((await fetch(`${base}/api/matches?areas=${'a%7C'.repeat(21)}`, { headers })).status, 400);
-  const { areas } = await (await fetch(`${base}/api/locations/areas`, { headers })).json() as { areas: { name: string; matches: number }[] };
-  assert.ok(areas.some((area) => area.name.startsWith('DHA Phase 4') && area.matches === 1));
-  assert.equal((await fetch(`${base}/api/locations/areas`)).status, 401);
+  assert.equal((await fetch(`${base}/api/matches?areas=${'a%7C'.repeat(101)}`, { headers })).status, 400);
 });
 
 test('made-up phone numbers are never shown', () => {
@@ -90,25 +91,25 @@ test('the assistant finds venues by saved area as well as written address', asyn
   const shadman = { city_id: 'lahore', area_id: 'shadman', location: 'Racecourse Road, G.O.R., Lahore' };
   for (const place of ['Shadman', 'shadman, Lahore', 'Shadman Colony', 'Racecourse Road', 'Lahore']) assert.equal(isInPlace(shadman, place), true, place);
   for (const place of ['Gulberg', 'Model Town', 'Shad']) assert.equal(isInPlace(shadman, place), false, place);
-  const phase = (id: string) => ({ city_id: 'lahore', area_id: id, location: 'Main Road' });
+  const phase = (id: string) => ({ city_id: 'lahore', area_id: id.replace(/-.*/, ''), sub_area_id: id, location: 'Main Road' });
   assert.ok(['dha-phase-1', 'dha-phase-5', 'dha-phase-11-rahbar'].every((id) => isInPlace(phase(id), 'DHA')));
   assert.deepEqual(['dha-phase-4', 'dha-phase-5'].map((id) => isInPlace(phase(id), 'DHA Phase 5')), [false, true]);
   assert.equal(isInPlace(phase('dha-phase-11-rahbar'), 'DHA Phase 1'), false);
   assert.deepEqual(['gulberg-ii', 'gulberg-iii'].map((id) => isInPlace(phase(id), 'Gulberg 3')), [false, true]);
-  assert.equal(isInPlace(phase('lahore-cantt'), 'Cantt'), true);
+  assert.equal(isInPlace({ city_id: 'lahore', area_id: 'lahore-cantt', location: 'Main Road' }, 'Cantt'), true);
   assert.equal(isInPlace({ location: 'Gulberg III, Lahore' }, 'gulberg'), true);
 });
 
 test('every area with a seeded venue finds that venue through the assistant', async (t) => {
-  const rows = venues.map((v, i) => ({ user_id: String(i), hub_name: v.name, location: v.address, city_id: 'lahore', area_id: v.areaId, sports: v.courts.map((c) => c.sport), court_count: 1, is_verified: true }));
+  const rows = venues.map((v, i) => ({ user_id: String(i), hub_name: v.name, location: v.address, city_id: 'lahore', area_id: v.areaId, sub_area_id: v.subAreaId, sports: v.courts.map((c) => c.sport), court_count: 1, is_verified: true }));
   t.mock.method(SupabaseRepo, 'getHubs', async (f: any) => rows.filter((row) => !f.area || isInPlace(row, f.area)));
   const names = async (message: string, area?: string) =>
     ((await hubDiscoveryNode({ message, area } as any)).toolResult as any).hubs.map((hub: any) => hub.name);
   for (const venue of venues) {
-    const area = venue.areaId.replaceAll('-', ' ');
+    const area = placeName(serviceLocation('lahore', venue.areaId, venue.subAreaId));
     assert.ok((await names(`Which venues are in ${area}?`)).includes(venue.name), area);
   }
   assert.deepEqual(await names('Venues in Shadman', 'Shadman'), ['Lawrence Cricket Ground']);
-  assert.deepEqual(await names('Venues in DHA', 'DHA'), ['Pure Padel']);
-  assert.deepEqual(await names('Venues in DHA Phase 5', 'DHA'), []);
+  assert.deepEqual(await names('Venues in DHA', 'DHA'), venues.filter((v) => v.areaId === 'dha').map((v) => v.name));
+  assert.deepEqual(await names('Venues in DHA Phase 5', 'DHA'), ['DHA Sports Complex Phase 5']);
 });

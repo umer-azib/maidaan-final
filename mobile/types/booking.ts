@@ -28,6 +28,28 @@ export interface Booking {
   cancellation_reason?: string;
   created_at: string;
 }
+export type BookingTab = "new" | "progress" | "history";
+/** One row of the booking lists. */
+export interface BookingListItem extends Booking {
+  hours: number;
+  courtId: string;
+  courtName: string;
+  venueId: string;
+  sport: Sport;
+  match: { id: string; title: string; status: string } | null;
+}
+/** The server uses the same rule. This moves a booking while the list is open. */
+export function bookingTab(booking: Booking, now: number): BookingTab {
+  const isActive = booking.status === "CONFIRMED" || (booking.status === "PAYMENT_PENDING" && Date.parse(booking.hold_expires_at) > now);
+  if (!isActive || Date.parse(booking.ends_at) <= now) return "history";
+  return Date.parse(booking.starts_at) > now ? "new" : "progress";
+}
+export function bookingStatus(booking: Booking, now: number): string {
+  if (booking.status === "CANCELLED") return "Cancelled";
+  const tab = bookingTab(booking, now);
+  if (tab === "history") return booking.status === "CONFIRMED" ? "Completed" : "Expired";
+  return booking.status === "PAYMENT_PENDING" ? "Payment pending" : tab === "new" ? "Confirmed" : "In progress";
+}
 /** A booking with the match played in it. Only the venue owner gets the customer's name. */
 export interface BookingDetails {
   booking: Booking;
@@ -38,9 +60,6 @@ export interface BookingDetails {
 }
 export const isPaidAtVenue = (booking: Booking): boolean =>
   booking.provider === "venue";
-export const isUpcoming = (booking: Booking): boolean =>
-  ["PAYMENT_PENDING", "CONFIRMED"].includes(booking.status) &&
-  Date.parse(booking.ends_at) > Date.now();
 export function pkr(minor: number) {
   return `PKR ${(minor / 100).toLocaleString("en-PK", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }

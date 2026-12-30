@@ -19,13 +19,15 @@ import { VenueBrowseCard } from "../../components/venues/VenueBrowseCard";
 import { SkeletonCard } from "../../components/ui/SkeletonCard";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SearchBar } from "../../components/ui/SearchBar";
-import { MonthPicker } from "../../components/venues/MonthPicker";
-import { Card, Choices, styles as venueStyles } from "../../components/venues/VenueUI";
+import { DatePopup } from "../../components/ui/DatePopup";
+import { AreaPicker } from "../../components/locations/AreaPicker";
+import { Card, styles as venueStyles } from "../../components/venues/VenueUI";
 import { DemoNote } from "../../components/venues/DemoNote";
-import { locationService } from "../../services/locationService";
+import { useCities } from "../../services/locationService";
+import { areaTitle } from "../../utils/areas";
 import { venueService } from "../../services/venueService";
 import type { Venue } from "../../types/venue";
-import { addDays, dayLabel, pakistanToday } from "../../utils/venueCalendar";
+import { addDays, dayLabel, dayRange, pakistanToday, type DayChoice } from "../../utils/venueCalendar";
 import { MatchSlotItem } from "../../constants/matches";
 import type { SkillLevel, Sport } from "../../types";
 import { weatherService, WeatherOutlook } from "../../services/weatherService";
@@ -67,13 +69,20 @@ const getSportIcon = (
 };
 
 interface ExtraFilters {
-  date: string | null;
+  day: DayChoice;
   skill: string;
+  /** Ids of main areas and sub-areas. */
   areas: string[];
   spots: string;
 }
 const ANY = "Any";
-const NO_FILTERS: ExtraFilters = { date: null, skill: ANY, areas: [], spots: ANY };
+const DAYS: { id: DayChoice; title: string }[] = [
+  { id: "ANY", title: "Any day" },
+  { id: "TODAY", title: "Today" },
+  { id: "TOMORROW", title: "Tomorrow" },
+  { id: "WEEKEND", title: "This weekend" },
+];
+const NO_FILTERS: ExtraFilters = { day: "ANY", skill: ANY, areas: [], spots: ANY };
 
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
@@ -82,14 +91,15 @@ export default function DiscoverScreen() {
   const [search, setSearch] = useState("");
   const [extra, setExtra] = useState<ExtraFilters>(NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  const [areaOptions, setAreaOptions] = useState<string[]>([]);
-  const toggleArea = (area: string) =>
-    setExtra((e) => ({ ...e, areas: e.areas.includes(area) ? e.areas.filter((a) => a !== area) : [...e.areas, area] }));
+  const [pickingDay, setPickingDay] = useState(false);
+  const { cities } = useCities();
+  const today = pakistanToday();
+  const dayTitle = DAYS.find((day) => day.id === extra.day)?.title ?? dayLabel(extra.day);
   // Every active filter, with the change that removes it.
   const active: { label: string; remove: () => void }[] = [
     ...(activeSport === "ALL" ? [] : [{ label: SPORT_FILTERS.find((s) => s.key === activeSport)!.label, remove: () => setActiveSport("ALL") }]),
-    ...extra.areas.map((area) => ({ label: area, remove: () => toggleArea(area) })),
-    ...(extra.date ? [{ label: dayLabel(extra.date), remove: () => setExtra((e) => ({ ...e, date: null })) }] : []),
+    ...extra.areas.map((id) => ({ label: areaTitle(cities[0]?.areas ?? [], id), remove: () => setExtra((e) => ({ ...e, areas: e.areas.filter((area) => area !== id) })) })),
+    ...(extra.day === "ANY" ? [] : [{ label: dayTitle, remove: () => setExtra((e) => ({ ...e, day: "ANY" })) }]),
     ...(extra.skill === ANY ? [] : [{ label: extra.skill, remove: () => setExtra((e) => ({ ...e, skill: ANY })) }]),
     ...(extra.spots === ANY ? [] : [{ label: `${extra.spots} spots`, remove: () => setExtra((e) => ({ ...e, spots: ANY })) }]),
   ];
@@ -111,11 +121,11 @@ export default function DiscoverScreen() {
       search: typed || undefined,
       areas: extra.areas,
       sport: activeSport === "ALL" ? undefined : (activeSport.toLowerCase() as Sport),
-      date: extra.date ?? undefined,
+      ...dayRange(extra.day, today),
       skillLevel: extra.skill === ANY ? undefined : (extra.skill.toLowerCase() as SkillLevel),
       minOpenSlots: extra.spots === ANY ? undefined : parseInt(extra.spots, 10),
     }),
-    [typed, activeSport, extra.date, extra.skill, extra.spots, extra.areas],
+    [typed, activeSport, extra.day, today, extra.skill, extra.spots, extra.areas],
   );
   const [matches, setMatches] = useState<MatchSlotItem[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -184,12 +194,6 @@ export default function DiscoverScreen() {
         isMountedRef.current = false;
       };
     }, [loadMatches]),
-  );
-  useFocusEffect(
-    React.useCallback(() => {
-      // Without the list the other filters still work.
-      locationService.areasInUse().then(setAreaOptions).catch(() => {});
-    }, []),
   );
   useFocusEffect(
     React.useCallback(() => {
@@ -328,34 +332,45 @@ export default function DiscoverScreen() {
             ) : null}
             {showFilters ? (
               <Card>
-                <Text style={ui.filterText}>{extra.date ? dayLabel(extra.date) : "Any day"}</Text>
-                <MonthPicker
-                  value={extra.date}
-                  today={pakistanToday()}
-                  lastDate={addDays(pakistanToday(), 365)}
-                  // Tapping the chosen day again shows every day.
-                  onChange={(date) => setExtra((e) => ({ ...e, date: e.date === date ? null : date }))}
-                />
-                <Choices label="Skill level" options={[ANY, "Beginner", "Intermediate", "Advanced"]} value={extra.skill} onChange={(skill) => setExtra((e) => ({ ...e, skill }))} />
-                <Choices label="Open spots" options={[ANY, "1 or more", "2 or more", "4 or more"]} value={extra.spots} onChange={(spots) => setExtra((e) => ({ ...e, spots }))} />
-                <Text style={venueStyles.label}>Area (choose one or more)</Text>
+                <Text style={venueStyles.label}>Day</Text>
                 <View style={ui.chips}>
-                  {[...new Set([...areaOptions, ...extra.areas])].map((area) => {
-                    const chosen = extra.areas.includes(area);
-                    return (
-                      <Pressable
-                        key={area}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: chosen }}
-                        accessibilityLabel={`Area: ${area}`}
-                        onPress={() => toggleArea(area)}
-                        style={[ui.filter, chosen && ui.selected]}
-                      >
-                        <Text style={[ui.filterText, chosen && { color: "#0C0D0E" }]}>{area}</Text>
-                      </Pressable>
-                    );
-                  })}
+                  {DAYS.map(({ id, title }) => (
+                    <Chip key={id} title={title} chosen={extra.day === id} onPress={() => setExtra((e) => ({ ...e, day: id }))} />
+                  ))}
+                  <Chip
+                    title={DAYS.some((day) => day.id === extra.day) ? "Pick a date" : dayTitle}
+                    chosen={!DAYS.some((day) => day.id === extra.day)}
+                    onPress={() => setPickingDay(true)}
+                  />
                 </View>
+                <AreaPicker value={extra.areas} onChange={(areas) => setExtra((e) => ({ ...e, areas }))} />
+                <View style={{ flexDirection: wide ? "row" : "column", gap: 16 }}>
+                  <View style={wide ? { flex: 1 } : undefined}>
+                    <Text style={[venueStyles.label, { marginBottom: 8 }]}>Skill level</Text>
+                    <View style={ui.chips}>
+                      {[ANY, "Beginner", "Intermediate", "Advanced"].map((skill) => (
+                        <Chip key={skill} title={skill} label={`Skill level: ${skill}`} chosen={extra.skill === skill} onPress={() => setExtra((e) => ({ ...e, skill }))} />
+                      ))}
+                    </View>
+                  </View>
+                  <View style={wide ? { flex: 1 } : undefined}>
+                    <Text style={[venueStyles.label, { marginBottom: 8 }]}>Open spots</Text>
+                    <View style={ui.chips}>
+                      {[ANY, "1 or more", "2 or more", "4 or more"].map((spots) => (
+                        <Chip key={spots} title={spots.replace(" or more", "+")} label={`Open spots: ${spots}`} chosen={extra.spots === spots} onPress={() => setExtra((e) => ({ ...e, spots }))} />
+                      ))}
+                    </View>
+                  </View>
+                </View>
+                {pickingDay ? (
+                  <DatePopup
+                    value={DAYS.some((day) => day.id === extra.day) ? null : extra.day}
+                    today={today}
+                    lastDate={addDays(today, 365)}
+                    onClose={() => setPickingDay(false)}
+                    onChoose={(day) => setExtra((e) => ({ ...e, day }))}
+                  />
+                ) : null}
               </Card>
             ) : null}
             <ScrollView
@@ -443,7 +458,7 @@ export default function DiscoverScreen() {
                   >
                     <Card>
                       <Text style={venueStyles.heading}>{venue.name}</Text>
-                      <Text style={venueStyles.text}>{venue.location}</Text>
+                      <Text style={venueStyles.text}>{venue.areaLabel || venue.location}</Text>
                       <Text style={venueStyles.text}>
                         {venue.sports.join(" · ")} · {venue.spaces.length} {venue.spaces.length === 1 ? "court" : "courts"}
                       </Text>
@@ -485,7 +500,15 @@ export default function DiscoverScreen() {
     </ThemedScreen>
   );
 }
+function Chip({ title, label = title, chosen, onPress }: { title: string; label?: string; chosen: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: chosen }} onPress={onPress} style={[ui.chip, chosen && ui.selected]}>
+      <Text style={[ui.filterText, chosen && { color: "#0C0D0E" }]}>{title}</Text>
+    </Pressable>
+  );
+}
 const ui = StyleSheet.create({
+  chip: { minHeight: 40, justifyContent: "center", paddingHorizontal: 13, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,.2)", backgroundColor: "rgba(20,21,24,.35)" },
   page: { flex: 1, backgroundColor: "transparent" },
   topbar: {
     flexDirection: "row",

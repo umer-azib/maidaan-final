@@ -18,6 +18,7 @@ export interface MatchSlotItem {
   captainId?: string;
   teamName?: string;
   startTime?: string;
+  durationMinutes?: number;
   description?: string;
   status?: 'OPEN' | 'FULL' | 'UPCOMING' | 'CANCELLED' | 'COMPLETED';
   /** Started, completed or cancelled. */

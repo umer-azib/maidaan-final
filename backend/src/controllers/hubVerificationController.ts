@@ -1,11 +1,14 @@
 import { Request, Response } from 'express';
 import { SupabaseRepo } from '../models/supabaseRepo.js';
+import { ApprovalRepo } from '../models/approvalRepo.js';
+import { usesSqlRules } from '../models/matchLifecycleRepo.js';
+import { sendRuleFailure } from '../utils/ruleFailure.js';
 import { selectedVenue } from '../middleware/venue.js';
 
 export const HubVerificationController = {
   /**
    * POST /api/hub/verification-request
-   * Submit a new verification request for the authenticated HUB_OWNER.
+   * Submit the venue, and any new courts, for approval.
    */
   async submitVerificationRequest(req: Request, res: Response): Promise<void> {
     try {
@@ -15,6 +18,18 @@ export const HubVerificationController = {
       }
 
       const hubOwnerId = selectedVenue(req);
+
+      // The database checks that nothing is missing. The steps below serve the older in-memory tests.
+      if (usesSqlRules()) {
+        const result = await ApprovalRepo.submit(req.auth.userId, hubOwnerId);
+        if (!result.success && result.code === 'INCOMPLETE') {
+          res.status(409).json({ error: result.error, code: result.code, missing: result.missing });
+          return;
+        }
+        if (!result.success) return sendRuleFailure(res, result);
+        res.status(201).json(await ApprovalRepo.setup(hubOwnerId));
+        return;
+      }
 
       // 1. Verify prerequisite Hub Owner profile exists
       const hubProfile = await SupabaseRepo.getHubOwnerProfile(hubOwnerId);
@@ -61,7 +76,7 @@ export const HubVerificationController = {
 
   /**
    * GET /api/hub/verification
-   * Get latest verification status for the authenticated HUB_OWNER.
+   * Approval status, reasons and missing items of the owner's venue.
    */
   async getVerificationStatus(req: Request, res: Response): Promise<void> {
     try {
@@ -80,6 +95,10 @@ export const HubVerificationController = {
         return;
       }
 
+      if (usesSqlRules()) {
+        res.status(200).json(await ApprovalRepo.setup(hubOwnerId));
+        return;
+      }
       const latest = await SupabaseRepo.getLatestHubVerificationRequestByOwner(hubOwnerId);
 
       if (!latest) {

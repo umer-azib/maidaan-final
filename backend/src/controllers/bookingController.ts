@@ -1,5 +1,5 @@
 import { Router, Request, Response } from "express";
-import { BookingRepo, publicBooking } from "../models/bookingRepo.js";
+import { BookingRepo, publicBooking, type BookingTab } from "../models/bookingRepo.js";
 import { VenueError, VenueRepo } from "../models/venueRepo.js";
 import { venueHandler } from "./venueController.js";
 import {
@@ -21,15 +21,28 @@ import { supabaseAdmin } from "../lib/supabase.js";
 import { allowsMemoryStores } from "../config/runtime.js";
 
 const checkoutLocks = new Set<string>();
+const TABS: Record<string, BookingTab> = { new: "NEW", progress: "IN_PROGRESS", history: "HISTORY" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** ?tab=new|progress|history, and for owners also venueId, courtId and date. */
+function listBookings(req: Request, scope: "customer" | "owner") {
+  const { tab, venueId, courtId, date } = req.query;
+  if (!usesSqlRules()) return BookingRepo.list(req.auth!.userId, scope);
+  if (typeof tab !== "string" || !TABS[tab]) throw new VenueError(400, "Choose New, In progress or History.");
+  for (const id of [venueId, courtId])
+    if (id !== undefined && (typeof id !== "string" || !UUID.test(id))) throw new VenueError(400, "Choose a venue or court from the list.");
+  if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))))
+    throw new VenueError(400, "Use YYYY-MM-DD for the date.");
+  return BookingRepo.tab(req.auth!.userId, scope, { tab: TABS[tab], venueId: venueId as string, courtId: courtId as string, date });
+}
 export const BookingController = {
   gateways: venueHandler(async () => availableGateways()),
-  mine: venueHandler((req) =>
-    BookingRepo.list(req.auth!.userId, "customer").then((bookings) => ({
+  mine: venueHandler(async (req) =>
+    listBookings(req, "customer").then((bookings) => ({
       bookings,
     })),
   ),
-  owner: venueHandler((req) =>
-    BookingRepo.list(req.auth!.userId, "owner").then((bookings) => ({
+  owner: venueHandler(async (req) =>
+    listBookings(req, "owner").then((bookings) => ({
       bookings,
     })),
   ),

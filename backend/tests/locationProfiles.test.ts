@@ -52,7 +52,7 @@ test("Lahore catalogue, private player contact fields and venue search", async (
           r.body.cities.map((c: any) => c.id),
           ["lahore"],
         );
-        assert.ok(r.body.cities[0].areas.length > 80);
+        assert.ok(r.body.cities[0].areas.length > 60);
         assert.ok(
           r.body.cities[0].areas.some((a: any) =>
             a.aliases.includes("Cantonment"),
@@ -118,9 +118,9 @@ test("Lahore catalogue, private player contact fields and venue search", async (
     await t.test(
       "unlisted addresses save without a catalogue area, and known addresses are tagged",
       async () => {
-        for (const [address, expectedArea] of [
+        for (const [address, expectedArea, expectedSub = ""] of [
           ["House 15, New Colony", ""],
-          ["House 12, Street 5, DHA Phase 5, Lahore", "dha-phase-5"],
+          ["House 12, Street 5, DHA Phase 5, Lahore", "dha", "dha-phase-5"],
           ["Near Gulbergian Street", ""],
         ]) {
           const saved = await request("/api/profile/player", {
@@ -131,6 +131,7 @@ test("Lahore catalogue, private player contact fields and venue search", async (
           assert.equal(saved.status, 200, JSON.stringify(saved.body));
           assert.equal(saved.body.profile.primaryLocation, address);
           assert.equal(saved.body.profile.areaId, expectedArea);
+          assert.equal(saved.body.profile.subAreaId, expectedSub);
           assert.equal(
             (await request("/api/profile/me")).body.onboarding.player,
             true,

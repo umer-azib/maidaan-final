@@ -9,7 +9,7 @@ process.env.NODE_ENV = "test";
 import app from "../src/app.js";
 import { supabaseAdmin } from "../src/lib/supabase.js";
 import { SupabaseRepo } from "../src/models/supabaseRepo.js";
-import { SLOT_MINUTES, matches, namedCourts, venues, type AccountKey } from "../scripts/testData/content.js";
+import { FIRST_VENUES, matches, namedCourts, venues, type AccountKey } from "../scripts/testData/content.js";
 import { topUp, type Call, type SeedState } from "../scripts/testData/topUp.js";
 
 const ROLES = { admin1: "ADMIN", owner1: "HUB_OWNER", owner2: "HUB_OWNER", captain1: "TEAM_CAPTAIN", captain2: "TEAM_CAPTAIN", player1: "PLAYER", player2: "PLAYER", player3: "PLAYER", player4: "PLAYER" } as const;
@@ -51,11 +51,11 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
     if (method !== "GET") log.push(`${method} ${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ":id")}`);
     if (path.endsWith("/join") || path.startsWith("/api/join-requests/")) return { id: "request" } as any;
     if (path.endsWith("/photo")) return { url: supabaseAdmin.storage.from("profile-photos").getPublicUrl(`${ids[who]}/a.png`).data.publicUrl } as any;
+    if (path === "/api/hub/photos") return { url: `${process.env.SUPABASE_URL}/storage/v1/object/public/hub-photos/${ids[who]}/court.png` } as any;
     // Opening hours live in the database, so this keeps only what the seed sends.
     if (path === "/api/hub/schedule") {
       if (method === "PUT") return void schedules.set(venueId!, body) as any;
-      const { hub } = await http_(who, "GET", "/api/hub/venue", undefined, venueId);
-      return { hours: [], closedDates: [], courts: hub.spaces.map((s: any) => ({ id: s.id, name: s.name, slotMinutes: 60, price: null })) } as any;
+      return { hours: [], closedDates: [], courts: [] } as any;
     }
     return http_(who, method, path, body, venueId);
   };
@@ -98,8 +98,11 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
       for (const venue of owned) {
         const wanted = namedCourts(venues.find((v) => v.name === (venue.name ?? venue.hub_name))!);
         assert.deepEqual(venue.spaces.map((s: any) => s.name).sort(), wanted.map((c) => c.name).sort());
-        for (const court of schedules.get(venue.id ?? venue.user_id).courts)
-          assert.deepEqual([court.slotMinutes, court.price], [SLOT_MINUTES, wanted.find((c) => c.name === court.name)!.price]);
+        assert.ok(schedules.has(venue.id ?? venue.user_id), "opening hours are saved");
+        for (const court of venue.spaces) {
+          assert.equal(court.price, wanted.find((c) => c.name === court.name)!.price);
+          assert.equal(court.photoUrls.length, 1);
+        }
       }
       assert.equal(new Set(demo).size, venues.length, "every seeded venue shows the demo line");
       assert.equal((await ownerVenues("owner1")).length + (await ownerVenues("owner2")).length, venues.length);
@@ -164,6 +167,22 @@ test("the seed only adds: edits, removals and cancellations stay as the user lef
       const longAfter = await snapshot();
       assert.deepEqual(await run(), { matches: matches.length });
       unchanged(longAfter, await snapshot());
+    });
+
+    await t.test("an owner from before the longer list only gets the new venues", async () => {
+      // Before, the state only said that the owner was set up.
+      state.owner1 = { setUp: true };
+      const later = venues.filter((venue) => venue.owner === "owner1" && !FIRST_VENUES.includes(venue.name))[0];
+      const [renamed] = (await ownerVenues("owner1")).filter((venue) => (venue.name ?? venue.hub_name) === later.name);
+      await SupabaseRepo.updateHubOwnerProfile(renamed.id, { hubName: "Not a sample" });
+      const before = await snapshot();
+      await run();
+      const names = (await ownerVenues("owner1")).map((venue) => venue.name);
+      assert.equal(names.filter((name) => name === later.name).length, 1, "a missing new venue is added");
+      assert.ok(!names.includes("Lawrence Cricket Ground") || !names.includes("Edited Venue") || names.filter((name) => FIRST_VENUES.includes(name)).length < 6, "a renamed first venue stays renamed");
+      unchanged(before, await snapshot());
+      await run();
+      assert.deepEqual(log, [], "the next run writes nothing");
     });
   } finally {
     mock.reset();

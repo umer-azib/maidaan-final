@@ -3,6 +3,7 @@ export function mapData(props: VenueMapProps, theme:'dark'|'light'='dark') {
   return {
     kind: "maidaan-map-update",
     points: props.points,
+    box: props.box ?? null,
     center: {
       latitude: props.center?.latitude ?? 31.5204,
       longitude: props.center?.longitude ?? 74.3587,

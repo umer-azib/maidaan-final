@@ -148,7 +148,7 @@ export const MatchController = {
       if (req.query.areas !== undefined) {
         const areas = parseAreas(req.query.areas);
         if (!areas) {
-          res.status(400).json({ error: 'Choose up to 20 areas.' });
+          res.status(400).json({ error: 'Choose up to 100 areas.' });
           return;
         }
         filters.areas = areas;
@@ -166,6 +166,14 @@ export const MatchController = {
           return;
         }
         filters.date = date;
+        const { dateTo } = req.query;
+        if (dateTo !== undefined) {
+          if (typeof dateTo !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateTo) || Number.isNaN(Date.parse(dateTo)) || dateTo < date) {
+            res.status(400).json({ error: 'The last day must be a date after the first day.' });
+            return;
+          }
+          filters.dateTo = dateTo;
+        }
       }
       if (openSlots !== undefined) {
         const spots = Number(openSlots);

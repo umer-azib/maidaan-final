@@ -1,7 +1,7 @@
 import { api } from './api';
 import { RuleError } from './matchLifecycleService';
 import type { Booking } from '../types/booking';
-import type { ScheduleConflict, VenueDay, VenueSchedule } from '../types/calendar';
+import type { CourtSchedule, ScheduleConflict, VenueDay, VenueSchedule } from '../types/calendar';
 import type { SkillLevel } from '../types';
 
 export interface SlotMatchInput {
@@ -37,9 +37,10 @@ export const slotService = {
   // The calendar shows its own loading state, so it never covers the whole screen.
   day: (venueId: string, date: string) => load<VenueDay>(`/api/hubs/${venueId}/calendar?date=${date}`, true),
   schedule: () => load<VenueSchedule>('/api/hub/schedule', false),
-  saveSchedule: (schedule: Omit<VenueSchedule, 'today'>, confirm: boolean) =>
+  saveSchedule: (schedule: Pick<VenueSchedule, 'hours' | 'closedDates'> & { courts: Pick<CourtSchedule, 'id' | 'hours'>[] }, confirm: boolean) =>
     send<{ schedule: VenueSchedule; keptBookings: number }>('PUT', '/api/hub/schedule', { ...schedule, confirm }),
-  reserve: (slot: { courtId: string; startsAt: string; price: number }, match?: SlotMatchInput) =>
+  /** Books every hour in `startsAt`, or none of them. The server refuses a total that is not its own. */
+  reserve: (slot: { courtId: string; startsAt: string[]; total: number }, match?: SlotMatchInput) =>
     send<{ booking: Booking; matchId: string | null }>('POST', '/api/bookings/reserve', { ...slot, match }),
   addMatch: (bookingId: string, match: SlotMatchInput) =>
     send<{ matchId: string }>('POST', `/api/bookings/${bookingId}/match`, match),

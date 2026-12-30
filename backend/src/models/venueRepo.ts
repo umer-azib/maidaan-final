@@ -5,7 +5,8 @@ import { allowsMemoryStores } from "../config/runtime.js";
 import { SupabaseRepo, Sport, CourtStatus, venueOwnerId, type HubOwnerProfileRecord } from "./supabaseRepo.js";
 import { BookingRepo } from "./bookingRepo.js";
 import { SlotPaymentPolicy } from "../utils/bookingPolicy.js";
-import { serviceLocation, normalizeLocation, areaName } from "../config/locations.js";
+import { inChosenAreas, placeName, serviceLocation, normalizeLocation } from "../config/locations.js";
+import type { ApprovalStatus } from "./approvalRepo.js";
 import { realPhone } from "../utils/publicContact.js";
 
 export class VenueError extends Error {
@@ -23,10 +24,13 @@ export interface SpaceDetails {
   isIndoor: boolean;
   playerCapacity: number | null;
   photoUrls: string[];
+  /** For one hour. */
+  price?: number | null;
 }
 export interface VenueDetails {
   cityId?: string;
   areaId?: string;
+  subAreaId?: string;
   latitude: number | null;
   longitude: number | null;
   description: string;
@@ -96,6 +100,7 @@ function spaceFields(details: SpaceDetails) {
     is_indoor: details.isIndoor,
     player_capacity: details.playerCapacity,
     photo_urls: details.photoUrls,
+    ...(details.price === undefined ? {} : { slot_price: details.price }),
   };
 }
 function fromSpace(row: any) {
@@ -113,6 +118,9 @@ function fromSpace(row: any) {
     isIndoor: Boolean(row.is_indoor),
     playerCapacity: row.player_capacity ?? null,
     photoUrls: row.photo_urls || [],
+    price: row.slot_price == null ? null : Number(row.slot_price),
+    approvalStatus: row.approval_status as ApprovalStatus,
+    approvalNote: (row.approval_note as string | null) ?? null,
   };
 }
 function fromSlot(row: any): VenueSlot {
@@ -148,6 +156,7 @@ function fromVenue(profile: HubOwnerProfileRecord) {
     photoUrls: row.photo_urls || [],
     cityId: row.city_id || (/lahore/i.test(profile.location) ? "lahore" : ""),
     areaId: row.area_id || "",
+    subAreaId: row.sub_area_id || "",
   };
 }
 type Space = Awaited<ReturnType<typeof VenueRepo.spaces>>[number];
@@ -158,7 +167,7 @@ function publicVenue(
   spaces: Space[],
   slots: VenueSlot[],
 ) {
-  const place = serviceLocation(hub.cityId, hub.areaId);
+  const place = serviceLocation(hub.cityId, hub.areaId, hub.subAreaId);
   return {
     id: hub.user_id,
     // The person to contact. A venue's own id differs from it for second and later venues.
@@ -175,11 +184,19 @@ function publicVenue(
     photoUrls: hub.photoUrls,
     cityId: hub.cityId,
     areaId: hub.areaId,
+    subAreaId: hub.subAreaId,
     cityName: place.city?.name || "",
-    areaLabel: place.area?.name || "",
-    spaces: spaces.filter((s) => s.status !== "UNAVAILABLE"),
+    areaLabel: placeName(place),
+    spaces: spaces
+      .filter((s) => s.status !== "UNAVAILABLE" && s.approvalStatus === "APPROVED")
+      .map(({ approvalStatus: _status, approvalNote: _note, ...space }) => space),
     slots,
   };
+}
+/** Every name of a venue's main area and sub-area. */
+function areaWords(hub: { cityId: string; areaId: string; subAreaId: string }): string[] {
+  const { area, subArea } = serviceLocation(hub.cityId, hub.areaId, hub.subAreaId);
+  return [area, subArea].flatMap((item) => (item ? [item.name, ...item.aliases] : []));
 }
 export const VenueRepo = {
   async slotById(id: string): Promise<VenueSlot | null> {
@@ -197,6 +214,9 @@ export const VenueRepo = {
       return (await SupabaseRepo.getHubCourtsByOwner(ownerId)).map((court) => ({
         ...court,
         ...(memoryDetails.get(court.id) || blankSpace),
+        // Approval runs in the database, so the in-memory store treats every court as approved.
+        approvalStatus: "APPROVED" as ApprovalStatus,
+        approvalNote: null as string | null,
       }));
     }
     const { data, error } = await supabaseAdmin
@@ -219,6 +239,13 @@ export const VenueRepo = {
       if (!existing || existing.hubOwnerId !== ownerId)
         throw new VenueError(404, "Playing space not found.");
       if (!allowsMemoryStores()) {
+        const courts = await this.spaces(ownerId);
+        const court = courts.find((item) => item.id === id)!;
+        if (court.approvalStatus === "APPROVED") {
+          if (input.price === null) throw new VenueError(400, "An approved court needs an hourly price.");
+          if (court.photoUrls.length && !input.photoUrls.length && !courts.some((item) => item.id !== id && item.sport === input.sport && item.photoUrls.length))
+            throw new VenueError(400, `Keep at least one photo for ${input.sport}.`);
+        }
         const { data, error } = await supabaseAdmin
           .from("hub_courts")
           .update({
@@ -292,6 +319,7 @@ export const VenueRepo = {
         cityId:
           profile.city_id || (/lahore/i.test(profile.location) ? "lahore" : ""),
         areaId: profile.area_id || "",
+        subAreaId: profile.sub_area_id || "",
       };
     return fromVenue(profile);
   },
@@ -301,7 +329,7 @@ export const VenueRepo = {
       hubName: string;
       location: string;
       contactNumber: string;
-      sports: Sport[];
+      sports?: Sport[];
     },
   ) {
     if (allowsMemoryStores()) {
@@ -314,13 +342,14 @@ export const VenueRepo = {
           hub_name: input.hubName,
           location: input.location,
           contact_number: input.contactNumber,
-          sports: input.sports,
+          ...(input.sports?.length ? { sports: input.sports } : {}),
           latitude: input.latitude,
           longitude: input.longitude,
           description: input.description,
           photo_urls: input.photoUrls,
           city_id: input.cityId || null,
           area_id: input.areaId || null,
+          sub_area_id: input.subAreaId || null,
           updated_at: new Date().toISOString(),
         })
         .eq("user_id", ownerId)
@@ -515,17 +544,12 @@ export const VenueRepo = {
         (hub) =>
           hub.cityId === cityId && Boolean(serviceLocation(hub.cityId).city),
       )
-      .filter((hub) => !areaId || hub.areaId === areaId)
-      .filter((hub) => !areas.length || areas.includes(hub.areaLabel || areaName(hub.location)))
+      .filter((hub) => inChosenAreas(hub, areaId ? [areaId] : areas))
       .filter(
         (hub) =>
           !areaSearch ||
           normalizeLocation(
-            [
-              hub.location,
-              serviceLocation(hub.cityId, hub.areaId).area?.name,
-              ...(serviceLocation(hub.cityId, hub.areaId).area?.aliases || []),
-            ].join(" "),
+            [hub.location, ...areaWords(hub)].join(" "),
           ).includes(normalizeLocation(areaSearch)),
       )
       .filter(
@@ -543,9 +567,8 @@ export const VenueRepo = {
               hub.location,
               ...hub.sports,
               ...hub.spaces.map((space) => space.sport),
-              serviceLocation(hub.cityId).city?.name,
-              serviceLocation(hub.cityId, hub.areaId).area?.name,
-              ...(serviceLocation(hub.cityId, hub.areaId).area?.aliases || []),
+              hub.cityName,
+              ...areaWords(hub),
             ],
             search,
           ),

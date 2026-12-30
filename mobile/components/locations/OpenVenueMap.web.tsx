@@ -50,6 +50,7 @@ export default function OpenVenueMap(props: VenueMapProps) {
   }, [
     ready,
     props.points,
+    props.box?.join(),
     props.center?.latitude,
     props.center?.longitude,
     !!props.onPick,

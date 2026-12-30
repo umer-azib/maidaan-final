@@ -24,11 +24,13 @@ export interface MatchFilters {
   /** Words from the sport, title, team, captain, venue or area. */
   search?: string;
   sport?: Sport;
-  /** Whole area names, any of them. */
+  /** Ids of main areas and sub-areas, any of them. */
   areas?: string[];
   skillLevel?: SkillLevel;
   /** YYYY-MM-DD, Pakistan time. */
   date?: string;
+  /** The last day, when it covers more than one. */
+  dateTo?: string;
   minOpenSlots?: number;
 }
 
@@ -43,6 +45,8 @@ export interface BackendMatchRecord {
   format?: string;
   date: string;
   startTime: string;
+  /** Set when the match is played in booked slots. */
+  durationMinutes?: number | null;
   venueName: string;
   area: string;
   skillLevel: SkillLevel;
@@ -81,6 +85,7 @@ export function toFrontendMatch(item: BackendMatchRecord): MatchSlotItem {
     date: item.date,
     time: item.startTime,
     startTime: item.startTime,
+    durationMinutes: item.durationMinutes ?? undefined,
     groundName: item.venueName,
     area: item.area,
     slotsOpen: item.openSlots,
@@ -125,6 +130,7 @@ export const matchService = {
 
     if (filters?.search) queryParams.push(`q=${encodeURIComponent(filters.search)}`);
     if (filters?.date) queryParams.push(`date=${filters.date}`);
+    if (filters?.dateTo) queryParams.push(`dateTo=${filters.dateTo}`);
     if (filters?.minOpenSlots) queryParams.push(`openSlots=${filters.minOpenSlots}`);
 
     if (queryParams.length > 0) {

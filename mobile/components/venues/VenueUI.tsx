@@ -245,8 +245,11 @@ export function Choices({
   options,
   value,
   onChange,
+  accessibilityPrefix,
 }: {
   label: string;
+  /** For screen readers, when several groups have the same options. */
+  accessibilityPrefix?: string;
   options: string[];
   value: string;
   onChange: (s: string) => void;
@@ -259,6 +262,7 @@ export function Choices({
           <Pressable
             key={option}
             accessibilityRole="button"
+            accessibilityLabel={accessibilityPrefix ? `${accessibilityPrefix}: ${option}` : undefined}
             accessibilityState={{ selected: value === option }}
             onPress={() => onChange(option)}
             style={[
@@ -315,66 +319,96 @@ export function Gallery({ urls }: { urls: string[] }) {
     <Text style={styles.text}>No photos added yet.</Text>
   );
 }
+const MAX_PHOTOS = 6;
+/** Adds, replaces and removes photos. A failed upload can be tried again without choosing the photo again. */
 export function PhotoEditor({
+  name,
   urls,
   onChange,
   onBusyChange,
 }: {
+  /** What the photos show, for screen readers. */
+  name: string;
   urls: string[];
   onChange: (urls: string[]) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState<string | null>(null);
-  async function pick() {
+  const [share, setShare] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ base64: string; replaces?: string } | null>(null);
+  const busy = share !== null;
+  // The list can change while a photo is uploading.
+  const latest = useRef(urls);
+  latest.current = urls;
+
+  async function upload(base64: string, replaces?: string) {
     setError(null);
-    setBusy(true);
+    setFailed(null);
+    setShare(0);
     onBusyChange?.(true);
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        base64: true,
-        allowsEditing: true,
-        aspect: [16, 9],
-        quality: 0.7,
-      });
+      const url = await venueService.uploadPhoto(base64, setShare);
+      onChange(replaces ? latest.current.map((item) => (item === replaces ? url : item)) : [...latest.current, url]);
+    } catch (e) {
+      setError((e as Error).message);
+      setFailed({ base64, replaces });
+    } finally {
+      setShare(null);
+      onBusyChange?.(false);
+    }
+  }
+  async function pick(replaces?: string) {
+    setError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], base64: true, allowsEditing: true, aspect: [16, 9], quality: 0.7 });
       if (result.canceled) return;
       const photo = result.assets[0];
-      if (!photo.base64 || (photo.fileSize || 0) > 5242880)
-        throw new Error("Choose a JPEG, PNG or WebP photo smaller than 5 MB.");
-      const url = await venueService.uploadPhoto(photo.base64);
-      onChange([...urls, url]);
+      if (!photo.base64 || (photo.fileSize || 0) > 5242880) throw new Error("Choose a JPEG, PNG or WebP photo smaller than 5 MB.");
+      await upload(photo.base64, replaces);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Photo upload failed.");
-    } finally {
-      setBusy(false);
-      onBusyChange?.(false);
+      setError(e instanceof Error ? e.message : "This photo could not be opened.");
     }
   }
   return (
     <View style={{ gap: 12 }}>
       <Text style={styles.text}>
-        Photos ({urls.length}/6) · first photo is the cover
+        {urls.length} of {MAX_PHOTOS} photos{urls.length > 1 ? ". The first one is the cover." : ""}
       </Text>
-      <Gallery urls={urls} />
       <View style={styles.row}>
         {urls.map((uri, i) => (
-          <Action
-            key={uri}
-            title={`Remove photo ${i + 1}`}
-            secondary
-            disabled={busy}
-            onPress={() => onChange(urls.filter((u) => u !== uri))}
-          />
+          <View key={uri} style={{ width: 150, gap: 6 }}>
+            <Image source={{ uri }} accessibilityLabel={`${name} photo ${i + 1}`} style={{ width: 150, height: 96, borderRadius: 12, backgroundColor: COLORS.surfaceElevated }} />
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <PhotoButton title="Replace" label={`Replace ${name} photo ${i + 1}`} disabled={busy} onPress={() => void pick(uri)} />
+              <PhotoButton title="Remove" label={`Remove ${name} photo ${i + 1}`} disabled={busy} onPress={() => onChange(urls.filter((u) => u !== uri))} />
+            </View>
+          </View>
         ))}
       </View>
+      {busy ? (
+        <View accessibilityRole="progressbar" accessibilityLabel="Uploading photo" accessibilityValue={{ min: 0, max: 100, now: Math.round(share * 100) }} style={{ gap: 6 }}>
+          <Text style={styles.text}>{share < 1 ? `Uploading, ${Math.round(share * 100)}%` : "Saving photo…"}</Text>
+          <View style={{ height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: COLORS.surfaceElevated }}>
+            <View style={{ width: `${Math.round(share * 100)}%`, height: 6, backgroundColor: COLORS.brandPrimary }} />
+          </View>
+        </View>
+      ) : null}
       <Notice error={error} />
-      <Action
-        title={busy ? "Uploading…" : "Add photo"}
-        secondary
-        disabled={busy || urls.length >= 6}
-        onPress={pick}
-      />
+      {failed ? <Action title="Try the upload again" secondary onPress={() => void upload(failed.base64, failed.replaces)} /> : null}
+      <Action title={`Add ${name} photo`} secondary disabled={busy || urls.length >= MAX_PHOTOS} onPress={() => void pick()} />
     </View>
+  );
+}
+function PhotoButton({ title, label, disabled, onPress }: { title: string; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surfaceElevated, opacity: disabled ? 0.45 : 1 }}
+    >
+      <Text style={{ color: COLORS.textPrimary, fontSize: 12, fontWeight: "700" }}>{title}</Text>
+    </Pressable>
   );
 }

@@ -1,4 +1,4 @@
-import { areaForAddress } from '../../config/locations.js';
+import { areaForAddress, placeName } from '../../config/locations.js';
 import { DEMO_LISTING } from '../../utils/publicContact.js';
 import { AgentState, AgentUpdate } from '../state.js';
 import { searchHubsTool } from '../tools/searchHubsTool.js';
@@ -19,7 +19,8 @@ function describeHub({ id: _id, isVerified, demoListing, contactNumber, ...hub }
 export async function hubDiscoveryNode(state: AgentState): Promise<AgentUpdate> {
   const { sport, message } = state;
   // The fuller name wins, so "DHA Phase 5" in the question is never shortened to "DHA".
-  const named = areaForAddress('lahore', message || '')?.name;
+  const place = areaForAddress('lahore', message || '');
+  const named = place && placeName(place);
   const area = named && named.length > (state.area?.length ?? 0) ? named : state.area;
   const normalizedMsg = (message || '').toLowerCase();
   const verifiedOnly = normalizedMsg.includes('verified');

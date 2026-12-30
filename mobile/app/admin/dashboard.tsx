@@ -88,7 +88,7 @@ export default function AdminDashboardScreen() {
             action:
               v.status === "PENDING"
                 ? "HUB VERIFICATION SUBMITTED"
-                : `HUB ${v.status}`,
+                : `HUB ${v.status.replace("_", " ")}`,
             category: "HUB" as const,
             detail: `${v.hubName} (${v.location}) — ${v.courtCount} court(s).${
               v.adminNote ? ` Admin note: "${v.adminNote}"` : ""
@@ -194,23 +194,11 @@ export default function AdminDashboardScreen() {
   return (
     <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
       <ArenaHeader
-        title="Admin Control Center"
-        subtitle="Platform Governance & Moderation"
+        title="Admin Center"
+        subtitle="Approvals and reports"
         showBack
         fallbackRoute="/(tabs)/profile"
-        rightAction={
-          <View className="flex-row" style={{ gap: 8 }}>
-            <NotificationBell />
-            <Pressable
-              onPress={() => router.push("/(tabs)/profile")}
-              accessibilityRole="button"
-              accessibilityLabel="My profile"
-              className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
-            >
-              <Ionicons name="person-outline" size={18} color="#A0A5AD" />
-            </Pressable>
-          </View>
-        }
+        rightAction={<NotificationBell />}
       />
 
       <ThemedScroll

@@ -66,7 +66,6 @@ app.use('/api/auth', authRoutes);
 app.use('/api/assistant-history', assistantHistoryRoutes);
 app.use('/api/profile', profileRoutes);
 app.get('/api/locations', (_req,res)=>res.json({cities:serviceCities.filter(city=>city.enabled)}));
-app.get('/api/locations/areas', authenticateSupabaseUser, VenueController.areasInUse);
 app.use('/api/matches', matchRoutes);
 app.use('/api/captain', captainRoutes);
 app.use('/api/join-requests', joinRequestRoutes);

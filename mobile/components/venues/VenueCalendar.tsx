@@ -5,21 +5,20 @@ import { slotService } from "../../services/slotService";
 import { socketService } from "../../services/socketService";
 import type { CalendarCourt, CalendarSlot, SlotState, VenueDay } from "../../types/calendar";
 import {
-  addDays, clockLabel, dayLabel, pakistanToday, slotTime, stateLabel, stateNow,
+  addDays, clockLabel, dayLabel, isNextDay, pakistanToday, pickSlot, rupees, slotTime, stateLabel, stateNow, type PickedSlots,
+  shortTimes,
 } from "../../utils/venueCalendar";
 import { MonthPicker } from "./MonthPicker";
 import { Action, Notice, styles } from "./VenueUI";
 
-export interface PickedSlot {
-  court: CalendarCourt;
-  slot: CalendarSlot;
-}
 interface Props {
   venueId: string;
   sport?: string;
-  /** Runs for every slot that can be opened. */
-  onPick: (picked: PickedSlot) => void;
-  picked?: PickedSlot | null;
+  /** Opens the booking or the match in a slot. */
+  onOpen?: (slot: CalendarSlot) => void;
+  /** The chosen free hours. Without `onPick`, free slots cannot be chosen. */
+  picked?: PickedSlots | null;
+  onPick?: (picked: PickedSlots | null) => void;
   /** Leaves out every slot that cannot be booked. */
   onlyAvailable?: boolean;
   /** Changes when something else on the screen changed the slots. */
@@ -36,7 +35,7 @@ const STATE_COLORS: Record<SlotState, string> = {
 };
 
 /** Choose a day, then see every court's slots for that day. The server decides each slot's state. */
-export function VenueCalendar({ venueId, sport = "All", onPick, picked, onlyAvailable = false, reloadKey = 0 }: Props) {
+export function VenueCalendar({ venueId, sport = "All", onOpen, picked = null, onPick, onlyAvailable = false, reloadKey = 0 }: Props) {
   const [today, setToday] = useState(pakistanToday);
   const [date, setDate] = useState(today);
   const [day, setDay] = useState<VenueDay | null>(null);
@@ -92,7 +91,7 @@ export function VenueCalendar({ venueId, sport = "All", onPick, picked, onlyAvai
 
       <Text accessibilityRole="header" style={[styles.heading, { marginTop: 8 }]}>{dayLabel(date)}</Text>
       {shown?.isOpen && shown.opens && shown.closes ? (
-        <Text style={styles.text}>Open {clockLabel(shown.opens)} to {clockLabel(shown.closes)}, Pakistan time</Text>
+        <Text style={styles.text}>Open {clockLabel(shown.opens)} to {clockLabel(shown.closes)}{isNextDay(shown.opens, shown.closes) ? " the next day" : ""}, Pakistan time</Text>
       ) : shown ? (
         <Text style={styles.text}>
           {shown.closedReason === null
@@ -109,7 +108,7 @@ export function VenueCalendar({ venueId, sport = "All", onPick, picked, onlyAvai
         return (
         <View key={court.id} style={{ gap: 8 }}>
           <Text style={[styles.text, { fontWeight: "700" }]}>
-            {court.areaName ? `${court.areaName} · ` : ""}{court.name} · {court.sport}
+            {court.areaName ? `${court.areaName} · ` : ""}{court.name} · {court.sport}{court.price == null ? "" : ` · ${rupees(court.price)} an hour`}
           </Text>
           <View style={ui.slots}>
             {slots.map((slot) => (
@@ -119,8 +118,8 @@ export function VenueCalendar({ venueId, sport = "All", onPick, picked, onlyAvai
                 slot={slot}
                 state={stateNow(slot, now)}
                 isOwner={shown!.isOwner}
-                isPicked={picked?.court.id === court.id && picked.slot.startsAt === slot.startsAt}
-                onPress={() => onPick({ court, slot })}
+                isPicked={picked?.court.id === court.id && picked.slots.some((item) => item.startsAt === slot.startsAt)}
+                onPress={() => (slot.matchId || slot.bookingId ? onOpen?.(slot) : onPick?.(pickSlot(picked, court, slot)))}
               />
             ))}
           </View>
@@ -143,20 +142,20 @@ function SlotBox({ court, slot, state, isOwner, isPicked, onPress }: {
   // Players open free slots, matches and their own booking. Owners open bookings and matches.
   const canOpen = state !== "PASSED" && state !== "CLOSED" && (Boolean(slot.matchId || slot.bookingId) || (state === "AVAILABLE" && !isOwner));
   const time = `${slotTime(slot.startsAt)} to ${slotTime(slot.endsAt)}`;
-  const price = `Rs. ${slot.price.toLocaleString("en-PK")}`;
+  const price = rupees(slot.price);
   return (
     <Pressable
       onPress={onPress}
       disabled={!canOpen}
       accessibilityRole="button"
       accessibilityState={{ disabled: !canOpen, selected: isPicked }}
-      accessibilityLabel={`${court.name}, ${time}, ${price}, ${label}`}
+      accessibilityLabel={`${court.name}, ${time}${slot.nextDay ? " after midnight" : ""}, ${price}, ${label}`}
       style={[ui.slot, { borderColor: isPicked ? COLORS.brandPrimary : `${STATE_COLORS[state]}66` }, isPicked && { borderWidth: 2 }, (state === "PASSED" || state === "CLOSED") && { opacity: 0.6 }]}
     >
-      <Text numberOfLines={1} style={{ color: COLORS.textSecondary, fontSize: 11 }}>{court.name}</Text>
-      <Text style={{ color: COLORS.textPrimary, fontSize: 13, fontWeight: "800" }}>{time}</Text>
+      <Text style={{ color: COLORS.textPrimary, fontSize: 13, fontWeight: "800" }}>{shortTimes(slot.startsAt, slot.endsAt)}</Text>
+      {slot.nextDay ? <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>After midnight, {dayLabel(pakistanToday(Date.parse(slot.startsAt))).split(" ").slice(0, 2).join(" ")}</Text> : null}
       <Text style={{ color: "#D4D7DC", fontSize: 12 }}>{price}</Text>
-      <Text style={{ color: STATE_COLORS[state], fontSize: 12, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: STATE_COLORS[state], fontSize: 12, fontWeight: "700" }}>{isPicked ? "Chosen" : label}</Text>
       {isOwner && slot.customerName ? <Text numberOfLines={1} style={{ color: "#D4D7DC", fontSize: 11 }}>{slot.customerName}</Text> : null}
     </Pressable>
   );
@@ -164,5 +163,5 @@ function SlotBox({ court, slot, state, isOwner, isPicked, onPress }: {
 
 const ui = StyleSheet.create({
   slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  slot: { flexGrow: 1, flexBasis: 140, maxWidth: 240, padding: 12, gap: 3, borderRadius: 14, borderWidth: 1, backgroundColor: "rgba(20,21,24,.6)" },
+  slot: { flexGrow: 1, flexBasis: 128, maxWidth: 240, padding: 12, gap: 3, borderRadius: 14, borderWidth: 1, backgroundColor: "rgba(20,21,24,.6)" },
 });

@@ -6,9 +6,9 @@ export function matchesSearch(texts: (string | null | undefined)[], search: stri
   return simplify(search).split(' ').every((word) => all.includes(word));
 }
 
-/** "Gulberg|Model Town" becomes a list. Null when it is not a valid choice. */
+/** "gulberg|dha-phase-5" becomes a list of area ids. Null when it is not a valid choice. */
 export function parseAreas(value: unknown): string[] | null {
-  if (typeof value !== 'string' || value.length > 1000) return null;
+  if (typeof value !== 'string' || value.length > 5000) return null;
   const areas = value.split('|').map((area) => area.trim()).filter(Boolean);
-  return areas.length <= 20 ? areas : null;
+  return areas.length <= 100 ? areas : null;
 }

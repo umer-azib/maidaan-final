@@ -5,7 +5,7 @@ import {
   SkillLevel,
   Role,
 } from "../models/supabaseRepo.js";
-import { serviceLocation, areaForAddress } from "../config/locations.js";
+import { serviceLocation, placeIds } from "../config/locations.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { refreshInbox } from "../services/inbox.js";
 import { parseSportSkills } from "../utils/sportSkills.js";
@@ -201,6 +201,7 @@ export const ProfileController = {
             phone: pRecord.phone || "",
             cityId: pRecord.city_id || "",
             areaId: pRecord.area_id || "",
+            subAreaId: pRecord.sub_area_id || "",
             avatarUrl: pRecord.avatar_url || "",
           }
         : null;
@@ -226,6 +227,7 @@ export const ProfileController = {
             isVerified: hRecord.is_verified,
             cityId: hRecord.city_id || "",
             areaId: hRecord.area_id || "",
+            subAreaId: hRecord.sub_area_id || "",
           }
         : null;
 
@@ -276,14 +278,14 @@ export const ProfileController = {
       const preferredSports = Array.isArray(req.body.preferredSports)
         ? [...new Set(req.body.preferredSports)]
         : req.body.preferredSports;
-      const { cityId, areaId, avatarUrl = "" } = req.body;
-      const { city, area } = serviceLocation(cityId, areaId);
+      const { cityId, areaId, subAreaId, avatarUrl = "" } = req.body;
+      const { city, area, subArea } = serviceLocation(cityId, areaId, subAreaId);
       let phone =
         typeof req.body.phone === "string"
           ? req.body.phone.replace(/[\s()-]/g, "")
           : "";
       if (/^03\d{9}$/.test(phone)) phone = "+92" + phone.slice(1);
-      if (!/^\+[1-9]\d{7,14}$/.test(phone) || !city || (areaId && !area)) {
+      if (!/^\+[1-9]\d{7,14}$/.test(phone) || !city || (areaId && !area) || (subAreaId && !subArea)) {
         res.status(400).json({
           error: "A valid phone number and an available city are required.",
         });
@@ -361,6 +363,9 @@ export const ProfileController = {
         return;
       }
 
+      // The chosen area wins. Without one, the address is used.
+      const place = area ? { areaId: area.id, subAreaId: subArea?.id ?? null } : placeIds(primaryLocation);
+
       // 4. Update preferences without overwriting server-maintained statistics.
       const record = await SupabaseRepo.upsertPlayerProfile({
         userId,
@@ -370,7 +375,8 @@ export const ProfileController = {
         primaryLocation: primaryLocation.trim(),
         phone,
         cityId,
-        areaId: areaForAddress(cityId, primaryLocation)?.id || "",
+        areaId: place.areaId || "",
+        subAreaId: place.subAreaId || "",
         avatarUrl,
       });
 
@@ -392,6 +398,7 @@ export const ProfileController = {
           phone: record.phone || "",
           cityId: record.city_id || "",
           areaId: record.area_id || "",
+          subAreaId: record.sub_area_id || "",
           avatarUrl: record.avatar_url || "",
         },
         user: updatedProfile
@@ -532,8 +539,9 @@ export const ProfileController = {
         contactNumber,
         sports,
       } = req.body;
-      const { cityId, areaId } = req.body;
-      if (cityId !== undefined && !serviceLocation(cityId, areaId).area) {
+      const { cityId, areaId, subAreaId } = req.body;
+      const { area, subArea } = serviceLocation(cityId, areaId, subAreaId);
+      if (cityId !== undefined && (!area || (subAreaId && !subArea))) {
         res
           .status(400)
           .json({ error: "Select an available city and venue area." });
@@ -605,7 +613,8 @@ export const ProfileController = {
         contactNumber: contactNumber.trim(),
         sports: Array.isArray(sports) ? (sports as Sport[]) : [],
         cityId,
-        areaId,
+        areaId: area?.id,
+        subAreaId: subArea?.id,
       });
 
       // 7. Mark onboarding complete in public.profiles

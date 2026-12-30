@@ -115,7 +115,7 @@ class ApiClient {
 
     const send = async (): Promise<ApiResponse<T>> => {
       const headers = await this.getHeaders(options.headers, options.expectedUserId);
-      if (path.startsWith('/api/hub/')) {
+      if (path.startsWith('/api/hub/') && !headers['X-Venue-Id']) {
         // Hub owners can run several venues; the server checks that this one is theirs.
         const { selected } = useVenueStore.getState();
         const userId = selected && (await supabase.auth.getSession()).data.session?.user?.id;
@@ -195,13 +195,39 @@ class ApiClient {
     }
   }
 
+  /** Sends a large body and reports how much of it has arrived, from 0 to 1. fetch cannot do that. */
+  async upload<T>(endpoint: string, body: unknown, onProgress: (share: number) => void): Promise<ApiResponse<T>> {
+    try {
+      const headers = await this.getHeaders();
+      return await new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', this.getBaseUrl() + endpoint);
+        xhr.timeout = 60_000;
+        for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+        xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+        xhr.onload = () => {
+          let json: any = null;
+          try {
+            json = JSON.parse(xhr.responseText);
+          } catch {}
+          resolve(xhr.status < 300 && json ? { status: xhr.status, data: json as T } : { status: xhr.status, error: json?.error || 'The upload failed. Please try again.' });
+        };
+        xhr.onerror = () => resolve({ status: 0, error: 'The upload stopped. Check your connection and try again.' });
+        xhr.ontimeout = () => resolve({ status: 0, error: 'The upload took too long. Please try again.' });
+        xhr.send(JSON.stringify(body));
+      });
+    } catch (err) {
+      return { status: 0, error: (err as Error).message };
+    }
+  }
+
   get<T>(endpoint: string, headers?: Record<string, string>): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { method: 'GET', headers });
   }
 
   /** Loads data; `quiet` is for live updates, which must not cover the screen with a loader. */
-  load<T>(endpoint: string, quiet = false): Promise<ApiResponse<T>> {
-    return this.request<T>(endpoint, { method: 'GET', ...(quiet ? { _loadingRoute: 'background' } : {}) });
+  load<T>(endpoint: string, quiet = false, headers?: Record<string, string>): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, { method: 'GET', headers, ...(quiet ? { _loadingRoute: 'background' } : {}) });
   }
 
   post<T, B = unknown>(endpoint: string, body?: B, headers?: Record<string, string>): Promise<ApiResponse<T>> {

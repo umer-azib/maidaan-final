@@ -20,6 +20,9 @@ import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { useAuthStore } from "../../store/useAuthStore";
 import { HubDashboardSummary, HubCourt, Sport } from "../../types";
 import { VenueSwitcher } from "../../components/venues/VenueSwitcher";
+import { ApprovalBadge } from "../../components/venues/ApprovalBadge";
+import type { SetupStep, VenueSetup } from "../../types/venue";
+import { venueService } from "../../services/venueService";
 import { hubCourtService } from "../../services/hubCourtService";
 
 const SPORT_META: Record<
@@ -32,13 +35,18 @@ const SPORT_META: Record<
   badminton: { label: "Badminton", icon: "badminton" },
 };
 
+const COURT_LABELS: Record<HubCourt["status"], string> = { AVAILABLE: "Available", LIMITED: "Limited", UNAVAILABLE: "Unavailable" };
+const COURT_COLORS: Record<HubCourt["status"], string> = { AVAILABLE: "#22C55E", LIMITED: "#EAB308", UNAVAILABLE: "#A0A5AD" };
+const openSetup = (step: SetupStep) => router.push({ pathname: "/hub/profile", params: { step } });
+
 export default function HubDashboardScreen() {
-  const { hubOwnerProfile, currentUser } = useAuthStore();
+  const { hubOwnerProfile } = useAuthStore();
 
   const isHubOwner = useRoleScreen("HUB_OWNER");
 
   const [summary, setSummary] = useState<HubDashboardSummary | null>(null);
   const [courts, setCourts] = useState<HubCourt[]>([]);
+  const [setup, setSetup] = useState<VenueSetup | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -55,14 +63,16 @@ export default function HubDashboardScreen() {
       }
       setErrorMessage(null);
 
-      const [summaryData, courtsData] = await Promise.all([
+      const [summaryData, courtsData, setupData] = await Promise.all([
         hubCourtService.getDashboardSummary(),
         hubCourtService.getCourts(),
+        venueService.setup(),
       ]);
 
       if (isMountedRef.current && order === latestLoad.current) {
         setSummary(summaryData);
         setCourts(courtsData);
+        setSetup(setupData);
       }
     } catch (err: any) {
       if (isMountedRef.current) {
@@ -165,11 +175,6 @@ export default function HubDashboardScreen() {
         }
       : null);
 
-  const verificationStatus =
-    summary?.verification?.status ||
-    (hubOwnerProfile?.isVerified ? "APPROVED" : "NOT_SUBMITTED");
-  const adminNote = summary?.verification?.adminNote;
-
   const totalCourts = summary?.courts?.total ?? courts.length;
   const availableCourts =
     summary?.courts?.available ??
@@ -188,19 +193,7 @@ export default function HubDashboardScreen() {
         subtitle="Bookings and courts"
         showBack
         fallbackRoute="/(tabs)/profile"
-        rightAction={
-          <View className="flex-row" style={{ gap: 8 }}>
-            <NotificationBell />
-            <Pressable
-              onPress={() => router.push("/hub/profile")}
-              accessibilityRole="button"
-              accessibilityLabel="Venue settings"
-              className="w-10 h-10 rounded-xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center"
-            >
-              <Ionicons name="settings-outline" size={18} color="#A0A5AD" />
-            </Pressable>
-          </View>
-        }
+        rightAction={<NotificationBell />}
       />
 
       <ThemedScroll
@@ -266,40 +259,7 @@ export default function HubDashboardScreen() {
                   )}
                 </View>
 
-                {/* Verification Badge */}
-                {verificationStatus === "APPROVED" ? (
-                  <View className="flex-row items-center px-2.5 py-1 rounded-full bg-[#1B3B2B] border border-[#22C55E]/30">
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={12}
-                      color="#22C55E"
-                    />
-                    <Text className="text-[#22C55E] text-[10px] font-bold uppercase tracking-wider ml-1">
-                      Verified
-                    </Text>
-                  </View>
-                ) : verificationStatus === "PENDING" ? (
-                  <View className="flex-row items-center px-2.5 py-1 rounded-full bg-[#3B2C1A] border border-[#EAB308]/30">
-                    <Ionicons name="time-outline" size={12} color="#EAB308" />
-                    <Text className="text-[#EAB308] text-[10px] font-bold uppercase tracking-wider ml-1">
-                      Pending
-                    </Text>
-                  </View>
-                ) : verificationStatus === "REJECTED" ? (
-                  <View className="flex-row items-center px-2.5 py-1 rounded-full bg-[#3B1A1A] border border-[#EF4444]/30">
-                    <Ionicons name="close-circle" size={12} color="#EF4444" />
-                    <Text className="text-[#EF4444] text-[10px] font-bold uppercase tracking-wider ml-1">
-                      Action Req.
-                    </Text>
-                  </View>
-                ) : (
-                  <View className="flex-row items-center px-2.5 py-1 rounded-full bg-[#20242A] border border-white/10">
-                    <Ionicons name="shield-outline" size={12} color="#8E9298" />
-                    <Text className="text-[#8E9298] text-[10px] font-bold uppercase tracking-wider ml-1">
-                      Unverified
-                    </Text>
-                  </View>
-                )}
+                {setup ? <ApprovalBadge status={setup.status} /> : null}
               </View>
 
               {/* Supported Sports Chips */}
@@ -325,95 +285,30 @@ export default function HubDashboardScreen() {
               </View>
             </View>
 
-            <View style={{ gap: 10, marginBottom: 18 }}>
-              <PrimaryButton
-                title="VENUE RESERVATIONS"
-                onPress={() => router.push("/bookings?scope=owner" as any)}
-              />
-              <PrimaryButton
-                title="VENUE DETAILS & PHOTOS"
-                onPress={() => router.push("/hub/profile")}
-              />
-              <PrimaryButton
-                title="PLAYING SPACES & AVAILABILITY"
-                onPress={() => router.push("/hub/courts")}
-              />
-              <PrimaryButton
-                title="PREVIEW PUBLIC VENUE"
-                onPress={() => router.push(`/hubs/${currentUser?.id}` as any)}
-              />
-            </View>
-            {/* Verification Status Alert Banner */}
-            {verificationStatus === "REJECTED" && (
-              <View className="p-4 rounded-2xl bg-[#3B1A1A]/70 border border-[#EF4444]/30 mb-5">
-                <View className="flex-row items-center mb-1.5">
-                  <Ionicons name="alert-circle" size={18} color="#EF4444" />
-                  <Text className="text-red-200 text-sm font-bold ml-2">
-                    Verification Rejected
-                  </Text>
-                </View>
-                <Text className="text-[#D1D5DB] text-xs leading-4 mb-3">
-                  {adminNote ||
-                    "Admin requested updates before this venue can be verified."}
+            {setup && (setup.needsApproval || setup.status === "PENDING") ? (
+              <View className="p-4 rounded-2xl bg-[#1B1E22] border border-[#E85D26]/20 mb-5" style={{ gap: 10 }}>
+                <Text className="text-white text-sm font-bold">
+                  {setup.status === "PENDING" ? "Waiting for approval" : setup.missing.length ? "Finish setting up this venue" : "Ready to submit"}
                 </Text>
-                <Pressable
-                  onPress={() => router.push("/hub/verification")}
-                  className="py-2.5 px-4 rounded-xl bg-[#EF4444] items-center justify-center flex-row"
-                >
-                  <Text className="text-white text-xs font-bold uppercase tracking-wider">
-                    Review & Resubmit
-                  </Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={14}
-                    color="#FFFFFF"
-                    className="ml-1"
-                  />
-                </Pressable>
+                {setup.note ? <Text className="text-red-200 text-xs">Admin: {setup.note}</Text> : null}
+                {setup.missing.map((item) => (
+                  <Text key={item.message} className="text-[#A0A5AD] text-xs">• {item.message}</Text>
+                ))}
+                {setup.status === "PENDING" ? (
+                  <Text className="text-[#A0A5AD] text-xs">You will get a notification with the decision.</Text>
+                ) : (
+                  <PrimaryButton title={setup.missing.length ? "Continue setup" : "Submit for approval"} onPress={() => openSetup("REVIEW")} />
+                )}
               </View>
-            )}
-
-            {verificationStatus === "NOT_SUBMITTED" && (
-              <View className="p-4 rounded-2xl bg-[#1B1E22] border border-[#E85D26]/20 mb-5 flex-row items-center justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="text-white text-xs font-bold uppercase tracking-wider">
-                    Official Hub Verification
-                  </Text>
-                  <Text className="text-[#8E9298] text-[11px] mt-0.5">
-                    Verify your venue to stand out on player discovery.
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => router.push("/hub/verification")}
-                  className="px-3.5 py-2 rounded-xl bg-[#E85D26] items-center justify-center"
-                >
-                  <Text className="text-white text-xs font-bold">Verify</Text>
-                </Pressable>
-              </View>
-            )}
-
-            {verificationStatus === "PENDING" && (
-              <View className="p-4 rounded-2xl bg-[#3B2C1A]/60 border border-[#EAB308]/20 mb-5 flex-row items-center">
-                <Ionicons name="time" size={18} color="#EAB308" />
-                <View className="ml-3 flex-1">
-                  <Text className="text-[#EAB308] text-xs font-bold uppercase tracking-wider">
-                    Verification In Review
-                  </Text>
-                  <Text className="text-[#A0A5AD] text-[11px] mt-0.5">
-                    Platform administrators are evaluating your venue profile.
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => router.push("/hub/verification")}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/10"
-                >
-                  <Text className="text-white text-[11px] font-semibold">
-                    Details
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-
+            ) : null}
+            <View style={{ gap: 10, marginBottom: 18 }}>
+              <PrimaryButton title="VENUE BOOKINGS" onPress={() => router.push("/bookings?scope=owner")} />
+              <PrimaryButton title="VENUE CALENDAR" onPress={() => router.push("/hub/courts")} />
+              <PrimaryButton title="VENUE SETUP" onPress={() => openSetup("DETAILS")} />
+              {setup?.status === "APPROVED" && hubData ? (
+                <PrimaryButton title="PREVIEW PUBLIC VENUE" onPress={() => router.push(`/hubs/${hubData.id}`)} />
+              ) : null}
+            </View>
             {/* Section: Court Availability Breakdown */}
             <View className="mb-5">
               <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3">
@@ -421,7 +316,7 @@ export default function HubDashboardScreen() {
                   Court Availability
                 </Text>
                 <Pressable
-                  onPress={() => router.push("/hub/courts")}
+                  onPress={() => openSetup("COURTS")}
                   className="flex-row items-center"
                 >
                   <Text className="text-[#E85D26] text-xs font-semibold mr-1">
@@ -431,70 +326,22 @@ export default function HubDashboardScreen() {
                 </Pressable>
               </View>
 
-              <View className="flex-row gap-2.5">
-                {/* Total */}
-                <View className="flex-1 p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center">
-                  <Text className="text-[#8E9298] text-[10px] font-bold uppercase tracking-wider mb-1">
-                    Total
-                  </Text>
-                  <Text className="text-white text-xl font-bold">
-                    {totalCourts}
-                  </Text>
-                </View>
-
-                {/* Available */}
-                <View className="flex-1 p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center">
-                  <Text className="text-[#22C55E] text-[10px] font-bold uppercase tracking-wider mb-1">
-                    Available
-                  </Text>
-                  <Text className="text-[#22C55E] text-xl font-bold">
-                    {availableCourts}
-                  </Text>
-                </View>
-
-                {/* Limited */}
-                <View className="flex-1 p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center">
-                  <Text className="text-[#EAB308] text-[10px] font-bold uppercase tracking-wider mb-1">
-                    Limited
-                  </Text>
-                  <Text className="text-[#EAB308] text-xl font-bold">
-                    {limitedCourts}
-                  </Text>
-                </View>
-
-                {/* Unavailable */}
-                <View className="flex-1 p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center">
-                  <Text className="text-[#8E9298] text-[10px] font-bold uppercase tracking-wider mb-1">
-                    Offline
-                  </Text>
-                  <Text className="text-[#8E9298] text-xl font-bold">
-                    {unavailableCourts}
-                  </Text>
-                </View>
+              {/* Two boxes a row on phones, so the longest word keeps its line. */}
+              <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+                {(
+                  [
+                    ["Total", totalCourts, "#FFFFFF"],
+                    ["Available", availableCourts, "#22C55E"],
+                    ["Limited", limitedCourts, "#EAB308"],
+                    ["Offline", unavailableCourts, "#8E9298"],
+                  ] as const
+                ).map(([label, count, color]) => (
+                  <View key={label} style={{ flexGrow: 1, flexBasis: 125 }} className="p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center">
+                    <Text numberOfLines={1} style={{ color }} className="text-[11px] font-bold uppercase mb-1">{label}</Text>
+                    <Text style={{ color }} className="text-xl font-bold">{count}</Text>
+                  </View>
+                ))}
               </View>
-            </View>
-
-            {/* Quick Actions Grid */}
-            <View className="flex-row gap-3 mb-6">
-              <Pressable
-                onPress={() => router.push("/hub/courts")}
-                className="flex-1 p-4 rounded-2xl bg-[#E85D26] items-center justify-center flex-row"
-              >
-                <Ionicons name="tennisball-outline" size={18} color="#FFFFFF" />
-                <Text className="text-white text-xs font-bold uppercase tracking-wider ml-2">
-                  Courts ({totalCourts})
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => router.push("/hub/profile")}
-                className="flex-1 p-4 rounded-2xl bg-[#141518]/25 border border-white/[0.08] items-center justify-center flex-row"
-              >
-                <Ionicons name="pencil-outline" size={16} color="#A0A5AD" />
-                <Text className="text-white text-xs font-bold uppercase tracking-wider ml-2">
-                  Edit Venue
-                </Text>
-              </Pressable>
             </View>
 
             {/* Courts Preview Section */}
@@ -504,7 +351,7 @@ export default function HubDashboardScreen() {
                   Registered Courts
                 </Text>
                 <Pressable
-                  onPress={() => router.push("/hub/courts")}
+                  onPress={() => openSetup("COURTS")}
                   className="px-2.5 py-1 rounded-lg bg-[#141518]/25 border border-white/[0.08]"
                 >
                   <Text className="text-[#A0A5AD] text-xs font-semibold">
@@ -524,7 +371,7 @@ export default function HubDashboardScreen() {
                     bookings and fixtures.
                   </Text>
                   <Pressable
-                    onPress={() => router.push("/hub/courts")}
+                    onPress={() => openSetup("COURTS")}
                     className="mt-4 px-4 py-2 rounded-xl bg-[#E85D26]"
                   >
                     <Text className="text-white text-xs font-bold">
@@ -537,7 +384,7 @@ export default function HubDashboardScreen() {
                   {courts.slice(0, 5).map((court) => (
                     <Pressable
                       key={court.id}
-                      onPress={() => router.push("/hub/courts")}
+                      onPress={() => openSetup("COURTS")}
                       className="p-3.5 rounded-xl bg-[#141518]/25 border border-white/[0.08] flex-row items-center justify-between"
                     >
                       <View className="flex-row items-center flex-1 pr-2">
@@ -558,32 +405,18 @@ export default function HubDashboardScreen() {
                         </View>
                       </View>
 
-                      <View
-                        className={`px-2 py-0.5 rounded-md ${
-                          court.status === "AVAILABLE"
-                            ? "bg-green-950/60 border border-green-500/30"
-                            : court.status === "LIMITED"
-                              ? "bg-amber-950/60 border border-amber-500/30"
-                              : "bg-zinc-800 border border-zinc-700"
-                        }`}
-                      >
-                        <Text
-                          className={`text-[9px] font-bold uppercase tracking-wider ${
-                            court.status === "AVAILABLE"
-                              ? "text-green-400"
-                              : court.status === "LIMITED"
-                                ? "text-amber-400"
-                                : "text-zinc-400"
-                          }`}
-                        >
-                          {court.status}
+                      {court.approvalStatus && court.approvalStatus !== "APPROVED" ? (
+                        <ApprovalBadge status={court.approvalStatus} />
+                      ) : (
+                        <Text numberOfLines={1} style={{ flexShrink: 0, color: COURT_COLORS[court.status] }} className="text-[11px] font-bold">
+                          {COURT_LABELS[court.status]}
                         </Text>
-                      </View>
+                      )}
                     </Pressable>
                   ))}
                   {courts.length > 5 && (
                     <Pressable
-                      onPress={() => router.push("/hub/courts")}
+                      onPress={() => openSetup("COURTS")}
                       className="py-2 items-center"
                     >
                       <Text className="text-[#8E9298] text-xs font-semibold">

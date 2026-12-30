@@ -1,4 +1,4 @@
-import type { CalendarSlot, SlotState } from '../types/calendar';
+import type { CalendarCourt, CalendarSlot, SlotState } from '../types/calendar';
 
 const DAY = 86400_000;
 const PAKISTAN = 5 * 3600_000;
@@ -34,6 +34,11 @@ export function slotTime(value: string): string {
   const hour = time.getUTCHours();
   return `${hour % 12 || 12}:${String(time.getUTCMinutes()).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
+/** "5:00 to 6:00 PM", so a slot fits on one line. */
+export function shortTimes(from: string, to: string): string {
+  const [start, end] = [slotTime(from), slotTime(to)];
+  return start.slice(-2) === end.slice(-2) ? `${start.slice(0, -3)} to ${end}` : `${start} to ${end}`;
+}
 /** "07:00" becomes "7:00 AM" and "24:00" becomes "midnight". */
 export function clockLabel(time: string): string {
   if (time === '24:00') return 'midnight';
@@ -54,4 +59,45 @@ export function stateLabel(state: SlotState, spotsLeft: number | null): string {
     case 'PASSED': return 'Time passed';
     case 'CLOSED': return 'Closed';
   }
+}
+
+export const rupees = (amount: number): string => `Rs. ${amount.toLocaleString('en-PK')}`;
+
+/** "00:00" to "23:00". */
+export const HOURS_OF_DAY = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+/** Closing at or before the opening time means the next day. Midnight still counts as the same evening. */
+export const isNextDay = (opens: string, closes: string): boolean => closes !== '24:00' && closes <= opens;
+
+/** One or more hours in a row on one court. */
+export interface PickedSlots {
+  court: CalendarCourt;
+  slots: CalendarSlot[];
+}
+/** Adds a free hour next to the chosen ones, or takes one off. An hour somewhere else starts a new choice. */
+export function pickSlot(picked: PickedSlots | null, court: CalendarCourt, slot: CalendarSlot): PickedSlots | null {
+  if (picked?.court.id !== court.id) return { court, slots: [slot] };
+  const { slots } = picked;
+  const index = slots.findIndex((item) => item.startsAt === slot.startsAt);
+  // Taking an hour out of the middle keeps the hours before it.
+  if (index === 0) return slots.length > 1 ? { court, slots: slots.slice(1) } : null;
+  if (index > 0) return { court, slots: slots.slice(0, index) };
+  const same = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+  if (same(slots[slots.length - 1].endsAt, slot.startsAt)) return { court, slots: [...slots, slot] };
+  if (same(slot.endsAt, slots[0].startsAt)) return { court, slots: [slot, ...slots] };
+  return { court, slots: [slot] };
+}
+export const slotsTotal = (slots: Pick<CalendarSlot, 'price'>[]): number => slots.reduce((sum, slot) => sum + slot.price, 0);
+export const hoursLabel = (hours: number): string => `${Number(hours.toFixed(1))} ${hours === 1 ? 'hour' : 'hours'}`;
+
+export type DayChoice = 'ANY' | 'TODAY' | 'TOMORROW' | 'WEEKEND' | (string & {});
+/** The days behind a Discover choice. The weekend is Saturday and Sunday, without days that are over. */
+export function dayRange(choice: DayChoice, today: string): { date?: string; dateTo?: string } {
+  if (choice === 'ANY') return {};
+  if (choice === 'TODAY') return { date: today };
+  if (choice === 'TOMORROW') return { date: addDays(today, 1) };
+  if (choice !== 'WEEKEND') return { date: choice };
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  if (weekday === 0) return { date: today };
+  const saturday = addDays(today, 6 - weekday);
+  return { date: saturday, dateTo: addDays(saturday, 1) };
 }

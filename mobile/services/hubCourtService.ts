@@ -1,5 +1,5 @@
 import { api } from './api';
-import { HubCourt, CourtStatus, Sport, HubDashboardSummary, HubVerificationStatus, HubOwnerProfile } from '../types';
+import { HubCourt, CourtStatus, Sport, HubDashboardSummary, HubOwnerProfile } from '../types';
 
 export interface CreateHubCourtPayload {
   name: string;
@@ -20,16 +20,6 @@ export interface UpdateVenueProfilePayload {
   location?: string;
 }
 
-export interface VerificationStatusResponse {
-  id?: string;
-  hubOwnerId?: string;
-  status: HubVerificationStatus | 'NOT_SUBMITTED';
-  submittedAt: string | null;
-  reviewedAt: string | null;
-  adminNote: string | null;
-  isVerified?: boolean;
-}
-
 export const hubCourtService = {
   /**
    * GET /api/hub/dashboard
@@ -40,38 +30,6 @@ export const hubCourtService = {
 
     if (res.error || !res.data) {
       const err = new Error(res.error || 'Failed to fetch hub dashboard summary.');
-      (err as any).status = res.status;
-      throw err;
-    }
-
-    return res.data;
-  },
-
-  /**
-   * GET /api/hub/verification
-   * Fetch current verification status for the authenticated Hub Owner.
-   */
-  async getVerificationStatus(): Promise<VerificationStatusResponse> {
-    const res = await api.get<VerificationStatusResponse>('/api/hub/verification');
-
-    if (res.error || !res.data) {
-      const err = new Error(res.error || 'Failed to fetch hub verification status.');
-      (err as any).status = res.status;
-      throw err;
-    }
-
-    return res.data;
-  },
-
-  /**
-   * POST /api/hub/verification-request
-   * Submit venue for official platform verification.
-   */
-  async submitVerificationRequest(): Promise<VerificationStatusResponse> {
-    const res = await api.post<VerificationStatusResponse>('/api/hub/verification-request');
-
-    if (res.error || !res.data) {
-      const err = new Error(res.error || 'Failed to submit verification request.');
       (err as any).status = res.status;
       throw err;
     }

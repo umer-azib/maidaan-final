@@ -4,7 +4,7 @@ import { BookingRepo, publicBooking } from '../models/bookingRepo.js';
 import { SlotRepo, type OpeningHours, type Schedule } from '../models/slotRepo.js';
 import { SupabaseRepo } from '../models/supabaseRepo.js';
 import { VenueError, VenueRepo } from '../models/venueRepo.js';
-import { serviceLocation } from '../config/locations.js';
+import { placeName, serviceLocation } from '../config/locations.js';
 import { refreshInbox } from '../services/inbox.js';
 import { emitMatchEvent } from '../services/matchEvents.js';
 import { announceSlots } from '../socket/socketServer.js';
@@ -12,7 +12,7 @@ import { parseMatchDetails } from '../utils/matchDetails.js';
 import { sendRuleFailure } from '../utils/ruleFailure.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const HOUR = /^([01]\d|2[0-3]):00$/;
 
 const isDate = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -34,27 +34,27 @@ function handler(run: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 
-export function parseSchedule(body: any): Schedule {
-  const { hours, courts, closedDates } = body || {};
+function parseHours(hours: unknown): OpeningHours[] {
   if (!Array.isArray(hours) || hours.length !== 7 || new Set(hours.map((day) => day?.weekday)).size !== 7)
     throw new VenueError(400, 'Set the hours for all seven days.');
-  const cleanHours = hours.map((day: any): OpeningHours => {
+  return hours.map((day: any) => {
     if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || typeof day.isOpen !== 'boolean')
       throw new VenueError(400, 'Set the hours for all seven days.');
-    if (!TIME.test(day.opens) || !(TIME.test(day.closes) || day.closes === '24:00'))
-      throw new VenueError(400, 'Use 24-hour times such as 07:00. Midnight closing is 24:00.');
-    if (day.closes <= day.opens) throw new VenueError(400, 'Closing time must be after opening time on the same day.');
-    return { weekday: day.weekday, isOpen: day.isOpen, opens: day.opens, closes: day.closes };
+    if (!HOUR.test(day.opens) || !(HOUR.test(day.closes) || day.closes === '24:00'))
+      throw new VenueError(400, 'Opening and closing times are on the hour, such as 07:00.');
+    if (day.closes === day.opens) throw new VenueError(400, 'Closing time must differ from opening time.');
+    return { weekday: day.weekday, isOpen: day.isOpen, opens: day.opens, closes: day.closes === '00:00' ? '24:00' : day.closes };
   });
-  if (!Array.isArray(courts) || courts.length > 100) throw new VenueError(400, 'Choose the slot length and price for each court.');
+}
+
+/** A closing time before the opening time means the next day. */
+export function parseSchedule(body: any): Schedule {
+  const { hours, courts, closedDates } = body || {};
+  const cleanHours = parseHours(hours);
+  if (!Array.isArray(courts) || courts.length > 100) throw new VenueError(400, 'Too many courts.');
   const cleanCourts = courts.map((court: any) => {
-    const minutes = Number(court?.slotMinutes);
-    const price = court?.price === null || court?.price === '' || court?.price === undefined ? null : Number(court.price);
     if (!UUID.test(court?.id)) throw new VenueError(404, 'Playing space not found.');
-    if (!Number.isInteger(minutes) || minutes < 30 || minutes > 240) throw new VenueError(400, 'Slot length must be 30 to 240 minutes.');
-    if (price !== null && !(price > 0 && price <= 1_000_000 && Number.isInteger(Math.round(price * 1e6) / 1e4)))
-      throw new VenueError(400, 'Enter a price above 0, with up to two decimal places.');
-    return { id: court.id, slotMinutes: minutes, price };
+    return { id: court.id, hours: court.hours ? parseHours(court.hours) : null };
   });
   if (!Array.isArray(closedDates) || closedDates.length > 200) throw new VenueError(400, 'Too many closed dates.');
   const cleanDates = closedDates.map((item: any) => {
@@ -73,7 +73,7 @@ async function linkedMatch(body: unknown, courtId: string) {
   const court = await SupabaseRepo.getHubCourtById(courtId);
   const venue = court && (await SupabaseRepo.getHubOwnerProfile(court.hubOwnerId));
   if (!venue) throw new VenueError(404, 'Venue not found.');
-  return { ...parsed.details, area: serviceLocation(venue.city_id || 'lahore', venue.area_id || '').area?.name || venue.location };
+  return { ...parsed.details, area: placeName(serviceLocation(venue.city_id || 'lahore', venue.area_id, venue.sub_area_id)) || venue.location };
 }
 
 export const SlotController = {
@@ -104,14 +104,14 @@ export const SlotController = {
     res.json({ schedule: await SlotRepo.schedule(venueId), keptBookings: result.keptBookings });
   }),
 
-  /** POST /api/bookings/reserve. Pay at the venue, with or without a match. */
+  /** POST /api/bookings/reserve. One or more hours in a row, paid at the venue, with or without a match. */
   reserve: handler(async (req, res) => {
-    const { courtId, startsAt, price, match } = req.body || {};
+    const { courtId, startsAt, total, match } = req.body || {};
     if (typeof courtId !== 'string' || !UUID.test(courtId)) throw new VenueError(404, 'Playing space not found.');
-    if (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt)) || typeof price !== 'number')
+    if (!Array.isArray(startsAt) || !startsAt.length || startsAt.length > 24 || startsAt.some((start) => typeof start !== 'string' || Number.isNaN(Date.parse(start))) || typeof total !== 'number')
       throw new VenueError(400, 'Choose a slot first.');
     const details = match ? await linkedMatch(match, courtId) : null;
-    const result = await SlotRepo.reserve(req.auth!.userId, courtId, startsAt, price, details);
+    const result = await SlotRepo.reserve(req.auth!.userId, courtId, startsAt, total, details);
     if (!result.success) return sendRuleFailure(res, result);
     announceSlots({ venueId: result.venueId });
     refreshInbox([result.booking.owner_id, result.booking.customer_id]);

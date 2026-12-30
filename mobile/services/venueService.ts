@@ -1,5 +1,5 @@
 import { api, ApiResponse } from "./api";
-import { Venue, VenueInput, SpaceInput, SlotInput } from "../types/venue";
+import { ApprovalStatus, Venue, VenueInput, VenueSetup, SpaceInput } from "../types/venue";
 export function responseData<T>(response: ApiResponse<T>): T {
   if (response.error || !response.data)
     throw new Error(response.error || "No data returned. Please retry.");
@@ -9,6 +9,7 @@ export interface OwnedVenue {
   id: string;
   name: string;
   isVerified: boolean;
+  status: ApprovalStatus;
 }
 export const venueService = {
   async mine() {
@@ -17,10 +18,11 @@ export const venueService = {
   async addVenue(input: VenueInput) {
     return responseData(await api.post<{ hub: Venue }>("/api/hub/venues", input)).hub;
   },
-  async browse(sport = "", search = "", city = 'lahore', area = '', areaSearch = '') {
+  /** `areas` holds ids of main areas and sub-areas. */
+  async browse(sport = "", search = "", areas: string[] = []) {
     return responseData(
       await api.get<{ hubs: Venue[] }>(
-        `/api/hubs?${new URLSearchParams({ ...(sport ? { sport } : {}), search,city,area,areaSearch })}`,
+        `/api/hubs?${new URLSearchParams({ ...(sport ? { sport } : {}), ...(search ? { search } : {}), ...(areas.length ? { areas: areas.join("|") } : {}) })}`,
       ),
     ).hubs;
   },
@@ -41,6 +43,17 @@ export const venueService = {
     return responseData(await api.put<{ hub: Venue }>("/api/hub/venue", input))
       .hub;
   },
+  /** The courts of any of the owner's venues, whichever one is selected. */
+  async courtsOf(venueId: string) {
+    return responseData(await api.load<{ hub: Venue }>("/api/hub/venue", true, { "X-Venue-Id": venueId })).hub.spaces;
+  },
+  /** Approval status and what is still missing. */
+  async setup() {
+    return responseData(await api.load<VenueSetup>("/api/hub/verification", true));
+  },
+  async submit() {
+    return responseData(await api.post<VenueSetup>("/api/hub/verification-request"));
+  },
   async saveSpace(input: SpaceInput, id?: string) {
     return responseData(
       await api.request(`/api/hub/spaces${id ? `/${id}` : ""}`, {
@@ -52,20 +65,9 @@ export const venueService = {
   async deleteSpace(id: string) {
     return responseData(await api.delete(`/api/hub/spaces/${id}`));
   },
-  async saveSlot(input: SlotInput, id?: string) {
+  async uploadPhoto(base64: string, onProgress: (share: number) => void) {
     return responseData(
-      await api.request(`/api/hub/slots${id ? `/${id}` : ""}`, {
-        method: id ? "PUT" : "POST",
-        body: input,
-      }),
-    );
-  },
-  async deleteSlot(id: string) {
-    return responseData(await api.delete(`/api/hub/slots/${id}`));
-  },
-  async uploadPhoto(base64: string) {
-    return responseData(
-      await api.post<{ url: string }>("/api/hub/photos", { base64 }),
+      await api.upload<{ url: string }>("/api/hub/photos", { base64 }, onProgress),
     ).url;
   },
 };

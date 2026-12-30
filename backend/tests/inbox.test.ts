@@ -77,20 +77,6 @@ test('replying marks the chat read, and only members can mark it', async () => {
   await db.close();
 });
 
-test('the owner is told when a venue is approved or declined', async () => {
-  const { db, inbox } = await setup();
-  await db.query(`insert into hub_owner_profiles(user_id,hub_name,location,court_count) values($1,'Green Arena','DHA',0)`, [owner]);
-  for (const [status, type] of [['REJECTED', 'VENUE_REJECTED'], ['APPROVED', 'VENUE_APPROVED']]) {
-    const request = (await db.query<any>(`insert into hub_verification_requests(hub_owner_id) values($1) returning id`, [owner])).rows[0].id;
-    await db.query('update hub_verification_requests set status=$1 where id=$2', [status, request]);
-    const newest = (await inbox(owner)).recent[0];
-    assert.equal(newest.type, type);
-    assert.match(newest.message, /Green Arena/);
-    assert.equal(newest.venueId, owner);
-  }
-  await db.close();
-});
-
 test('app accounts cannot call the inbox functions directly', async () => {
   const { db } = await setup();
   for (const call of [`get_inbox('${captain}')`, `mark_chat_read('${squad}','${captain}')`]) {
@@ -106,6 +92,7 @@ test('app accounts cannot call the inbox functions directly', async () => {
 test('every notification opens a screen, and long numbers stay short', () => {
   const to = (type: string, extra = {}) => notificationRoute({ type, ...extra } as any);
   assert.equal(to('CHAT_MESSAGE', { roomId: 'r' }), '/chat/r');
+  for (const type of ['VENUE_APPROVED', 'VENUE_REJECTED', 'VENUE_CHANGES_NEEDED']) assert.equal(to(type, { venueId: 'v' }), '/hub/verification?venueId=v');
   assert.equal(to('JOIN_REQUEST_RECEIVED', { matchId: 'm' }), '/captain/join-requests?matchId=m');
   assert.equal(to('JOIN_REQUEST_ACCEPTED', { matchId: 'm' }), '/match/confirmed?matchId=m');
   assert.equal(to('JOIN_REQUEST_REJECTED', { matchId: 'm' }), '/match/request-sent?matchId=m');

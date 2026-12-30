@@ -23,6 +23,7 @@ import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { AmbientGlowOverlay } from "../../components/ui";
 import { FormInput } from "../../components/ui/FormInput";
 import { LocationFields } from "../../components/locations/LocationFields";
+import { useUnsavedForm } from "../../store/useUnsavedStore";
 import { ProfilePhoto } from "../../components/locations/ProfilePhoto";
 import {
   initialSelection,
@@ -112,13 +113,15 @@ function PlayerSetupForm() {
   const levelLabel = (level?: SkillLevel) =>
     SKILL_TIERS.find((tier) => tier.key === level)?.label;
   const [area, setArea] = useState(playerProfile?.primaryLocation || "");
-  const [cityId, setCityId] = useState(playerProfile?.cityId || "lahore");
-  const [areaId, setAreaId] = useState(playerProfile?.areaId || "");
+  const [place, setPlace] = useState({ areaId: playerProfile?.areaId || "", subAreaId: playerProfile?.subAreaId || "" });
   const [phone, setPhone] = useState(playerProfile?.phone || "");
   const [avatarUrl, setAvatarUrl] = useState(playerProfile?.avatarUrl || "");
   const [uploading, setUploading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const input = JSON.stringify([selection.sports, selection.skills, area, place, phone, avatarUrl]);
+  const [savedInput] = useState(input);
+  useUnsavedForm(!isSubmitting && input !== savedInput);
 
   const handleToggleSport = (sport: Sport) => {
     setValidationError(null);
@@ -160,8 +163,8 @@ function PlayerSetupForm() {
         sportSkills: skills,
         primaryLocation: area,
         phone,
-        cityId,
-        areaId,
+        cityId: "lahore",
+        ...place,
         avatarUrl,
       });
 
@@ -405,15 +408,12 @@ function PlayerSetupForm() {
               keyboardType="phone-pad"
             />
             <LocationFields
-              allowCustom
+              label="Home area"
+              areaId={place.areaId}
+              subAreaId={place.subAreaId}
+              onChange={setPlace}
               address={area}
-              cityId={cityId}
-              areaId={areaId}
-              onChange={(city, selected, label) => {
-                setCityId(city);
-                setAreaId(selected);
-                setArea(label);
-              }}
+              onAddressChange={setArea}
             />
             <ProfilePhoto
               url={avatarUrl}

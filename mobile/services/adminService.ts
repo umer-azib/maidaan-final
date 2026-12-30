@@ -10,6 +10,28 @@ import {
   AdminHubListItem,
   Sport,
 } from '../types';
+import type { OpeningHours } from '../types/calendar';
+import type { ApprovalStatus, PlayingSpace, Venue } from '../types/venue';
+
+export interface ReviewDecision {
+  decision: 'APPROVED' | 'CHANGES_NEEDED' | 'REJECTED';
+  /** The reason, unless it is approved. */
+  note: string | null;
+}
+export interface VenueReview {
+  request: HubVerificationRequest;
+  version: string;
+  missing: { step: string; message: string }[];
+  venue: Pick<Venue, 'id' | 'name' | 'location' | 'latitude' | 'longitude' | 'contactNumber' | 'description' | 'photoUrls' | 'sports'> & {
+    areaLabel: string; areaId: string | null; subAreaId: string | null; status: ApprovalStatus; note: string | null; demoListing: boolean;
+  };
+  owner: { id: string; name: string; email: string; phone: string | null; accountStatus: string; joinedAt: string; venues: number };
+  courts: (Pick<PlayingSpace, 'id' | 'name' | 'sport' | 'price' | 'photoUrls' | 'areaName' | 'playFormat' | 'surface' | 'isIndoor' | 'playerCapacity'> & {
+    status: ApprovalStatus; note: string | null; hours: OpeningHours[] | null;
+  })[];
+  hours: OpeningHours[];
+  closedDates: { date: string; reason: string }[];
+}
 
 export interface HubVerificationFilters {
   status?: HubVerificationStatus;
@@ -68,33 +90,17 @@ export const adminService = {
     return result.data ? {...result, data: {requests: result.data.requests.map(normalizeHubVerification)}} : result;
   },
 
-  /**
-   * GET /api/admin/hub-verifications/:id
-   * Fetch single hub verification request details.
-   */
-  async getHubVerificationById(
-    id: string
-  ): Promise<ApiResponse<{ request: HubVerificationRequest }>> {
-    const result = await api.get<{ request: HubVerificationRequest }>(
-      `/api/admin/hub-verifications/${id}`
-    );
-    return result.data ? {...result, data: {request: normalizeHubVerification(result.data.request)}} : result;
+  /** Everything the owner sent, for one request. */
+  getVenueReview(id: string): Promise<ApiResponse<VenueReview>> {
+    return api.load<VenueReview>(`/api/admin/hub-verifications/${id}`, true);
   },
 
-  /**
-   * PATCH /api/admin/hub-verifications/:id
-   * Review hub verification request: APPROVE or REJECT.
-   */
-  async reviewHubVerification(
+  /** `version` makes sure the admin decides on what they read, not on something the owner changed since. */
+  reviewVenue(
     id: string,
-    action: 'APPROVE' | 'REJECT',
-    adminNote?: string
+    review: { version: string; venue: ReviewDecision | null; courts: (ReviewDecision & { id: string })[] },
   ): Promise<ApiResponse<{ request: HubVerificationRequest }>> {
-    const result = await api.patch<{ request: HubVerificationRequest }>(
-      `/api/admin/hub-verifications/${id}`,
-      { action, adminNote: adminNote ? adminNote.trim() : undefined }
-    );
-    return result.data ? {...result, data: {request: normalizeHubVerification(result.data.request)}} : result;
+    return api.patch(`/api/admin/hub-verifications/${id}`, review);
   },
 
   /**

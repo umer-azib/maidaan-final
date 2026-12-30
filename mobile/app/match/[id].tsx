@@ -1,3 +1,4 @@
+import { hoursLabel } from "../../utils/venueCalendar";
 import { formatMatchWhen } from "../../utils/matchSchedule";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
@@ -379,6 +380,7 @@ export default function MatchDetailsScreen() {
                 className="text-[#A0A5AD] text-xs font-medium ml-1.5"
               >
                 {formatMatchWhen(match.date, match.time)}
+                {match.durationMinutes ? ` · ${hoursLabel(match.durationMinutes / 60)}` : ""}
               </Text>
               <Text
                 style={{ color: "#5C616A" }}

@@ -13,7 +13,9 @@ import {
 } from "../../components/venues/VenueUI";
 import { DemoNote } from "../../components/venues/DemoNote";
 import { ReserveSlot } from "../../components/venues/ReserveSlot";
-import { VenueCalendar, type PickedSlot } from "../../components/venues/VenueCalendar";
+import { VenueCalendar } from "../../components/venues/VenueCalendar";
+import type { CalendarSlot } from "../../types/calendar";
+import { rupees, type PickedSlots } from "../../utils/venueCalendar";
 import { Venue } from "../../types/venue";
 import { venueService } from "../../services/venueService";
 import { chatService } from "../../services/chatService";
@@ -48,7 +50,7 @@ export default function PublicHub() {
       };
     }, [id, reload]),
   );
-  const [picked, setPicked] = useState<PickedSlot | null>(null);
+  const [picked, setPicked] = useState<PickedSlots | null>(null);
   const [calendarKey, setCalendarKey] = useState(0);
   const ownerId = hub?.ownerId ?? hub?.id ?? "";
   async function contact() {
@@ -70,18 +72,14 @@ export default function PublicHub() {
       setError("Unable to open this link on your device.");
     }
   }
-  function openSlot(next: PickedSlot) {
-    if (next.slot.matchId) router.push(`/match/${next.slot.matchId}`);
-    else if (next.slot.bookingId) router.push(`/bookings/${next.slot.bookingId}`);
-    else setPicked(next);
-  }
+  const openSlot = (slot: CalendarSlot) => router.push(slot.matchId ? `/match/${slot.matchId}` : `/bookings/${slot.bookingId}`);
   return (
     <Page
       title={hub?.name || "Hub details"}
       footer={
         picked && hub ? (
           <ReserveSlot
-            key={picked.court.id + picked.slot.startsAt}
+            key={picked.court.id + picked.slots.map((slot) => slot.startsAt).join()}
             venue={hub}
             picked={picked}
             onClose={() => setPicked(null)}
@@ -102,14 +100,15 @@ export default function PublicHub() {
         <Busy />
       ) : hub ? (
         <>
-          <Gallery urls={hub.photoUrls} />
+          {hub.photoUrls.length || !hub.spaces.some((space) => space.photoUrls.length) ? <Gallery urls={hub.photoUrls} /> : null}
           <Text style={styles.title}>{hub.name}</Text>
           <Text style={styles.text}>
-            {hub.isVerified ? "Verified venue" : "Venue verification pending"}
+            {hub.isVerified ? "Approved venue" : "Not approved yet"}
           </Text>
           <DemoNote show={hub.demoListing} />
           <Card>
             <Text style={styles.heading}>{hub.location}</Text>
+            {hub.areaLabel ? <Text style={styles.text}>{hub.areaLabel}, {hub.cityName}</Text> : null}
             {hub.description ? (
               <Text style={styles.text}>{hub.description}</Text>
             ) : null}
@@ -144,7 +143,7 @@ export default function PublicHub() {
           </Card>
           <Text style={styles.heading}>Choose a date</Text>
           <Text style={styles.text}>
-            Pick a day to see its slots. Each price covers the whole slot. Pay at the venue.
+            Slots last one hour. Tap one or more in a row on the same court. Pay at the venue.
           </Text>
           <Choices
             label="Filter sport"
@@ -157,7 +156,7 @@ export default function PublicHub() {
             value={sport}
             onChange={setSport}
           />
-          <VenueCalendar venueId={hub.id} sport={sport} picked={picked} reloadKey={calendarKey} onPick={openSlot} />
+          <VenueCalendar venueId={hub.id} sport={sport} picked={picked} reloadKey={calendarKey} onPick={setPicked} onOpen={openSlot} />
           <Text style={styles.heading}>Courts</Text>
           {hub.spaces
             .filter((s) => sport === "All" || s.sport === sport)
@@ -175,6 +174,7 @@ export default function PublicHub() {
                   {s.playerCapacity
                     ? ` · Up to ${s.playerCapacity} players`
                     : ""}
+                  {s.price == null ? "" : ` · ${rupees(s.price)} an hour`}
                   {s.status === "LIMITED" ? " · Limited hours" : ""}
                 </Text>
               </Card>

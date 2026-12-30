@@ -17,6 +17,7 @@ export type NotificationType =
   | 'BOOKING_CANCELLED'
   | 'VENUE_APPROVED'
   | 'VENUE_REJECTED'
+  | 'VENUE_CHANGES_NEEDED'
   | 'CAPTAIN_ACCESS';
 
 export interface InAppNotification {

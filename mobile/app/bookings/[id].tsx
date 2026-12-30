@@ -14,7 +14,8 @@ import { DemoNote } from "../../components/venues/DemoNote";
 import { FormInput } from "../../components/ui/FormInput";
 import { bookingService } from "../../services/bookingService";
 import { socketService } from "../../services/socketService";
-import { type BookingDetails as Details, isPaidAtVenue, pkr, pakistanDate } from "../../types/booking";
+import { type BookingDetails as Details, bookingStatus, isPaidAtVenue, pkr, pakistanDate } from "../../types/booking";
+import { dayLabel, hoursLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
 import { useAuthStore } from "../../store/useAuthStore";
 export default function BookingDetails() {
   const { id } = useLocalSearchParams<{ id: string }>(),
@@ -145,11 +146,10 @@ export default function BookingDetails() {
             <Text style={styles.heading}>{booking.space_name}</Text>
             <Text style={styles.text}>{booking.location}</Text>
             <Text style={styles.text}>
-              {pakistanDate(booking.starts_at)} –{" "}
-              {pakistanDate(booking.ends_at)}
+              {dayLabel(pakistanToday(Date.parse(booking.starts_at)))}, {slotTime(booking.starts_at)} to {slotTime(booking.ends_at)} ({hoursLabel((Date.parse(booking.ends_at) - Date.parse(booking.starts_at)) / 3600_000)})
             </Text>
             <Text style={styles.heading}>
-              {booking.status.replace(/_/g, " ")}
+              {bookingStatus(booking, Date.now())}
             </Text>
             <Text style={styles.text}>Reference: {booking.id}</Text>
             <Text style={styles.text}>{atVenue ? "Pay at venue" : `Sandbox · ${booking.provider}`}</Text>
@@ -353,9 +353,9 @@ export default function BookingDetails() {
             />
           ) : null}
           <Action
-            title="My bookings"
+            title={owner ? "Venue bookings" : "My bookings"}
             secondary
-            onPress={() => router.push("/bookings" as any)}
+            onPress={() => router.push(owner ? "/bookings?scope=owner" : "/bookings")}
           />
         </>
       ) : (

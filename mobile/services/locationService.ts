@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { api } from "./api";
 import { responseData } from "./venueService";
+import type { MainArea } from "../utils/areas";
 export interface ServiceCity {
   id: string;
   name: string;
@@ -7,18 +9,40 @@ export interface ServiceCity {
   latitude: number;
   longitude: number;
   bounds: { south: number; north: number; west: number; east: number };
-  areas: { id: string; name: string; aliases: string[] }[];
+  areas: MainArea[];
 }
+let loaded: Promise<ServiceCity[]> | null = null;
 export const locationService = {
-  /** Names of the areas that have upcoming matches or approved venues. */
-  async areasInUse() {
-    return responseData(
-      await api.load<{ areas: { name: string }[] }>("/api/locations/areas", true),
-    ).areas.map((area) => area.name);
-  },
-  async cities() {
-    return responseData(
-      await api.get<{ cities: ServiceCity[] }>("/api/locations"),
-    ).cities;
+  /** The list only changes with a new version of the app, so it is loaded once. */
+  cities(): Promise<ServiceCity[]> {
+    loaded ??= api
+      .load<{ cities: ServiceCity[] }>("/api/locations", true)
+      .then((response) => responseData(response).cities)
+      .catch((error) => {
+        loaded = null;
+        throw error;
+      });
+    return loaded;
   },
 };
+
+export function useCities() {
+  const [cities, setCities] = useState<ServiceCity[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    locationService
+      .cities()
+      .then((found) => {
+        if (!active) return;
+        setCities(found);
+        setError(null);
+      })
+      .catch((e: Error) => active && setError(e.message));
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  return { cities, error, retry: () => setAttempt((n) => n + 1) };
+}

@@ -1,1 +1,1 @@
-export { default } from '../../components/venues/VenueEditor';
+export { default } from '../../components/venues/VenueSetup';
