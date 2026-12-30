@@ -1,4 +1,4 @@
-import type { CalendarCourt, CalendarSlot, SlotState } from '../types/calendar';
+import type { CalendarCourt, CalendarSlot, SlotState, VenueDay } from '../types/calendar';
 
 const DAY = 86400_000;
 const PAKISTAN = 5 * 3600_000;
@@ -85,6 +85,13 @@ export function pickSlot(picked: PickedSlots | null, court: CalendarCourt, slot:
   if (same(slots[slots.length - 1].endsAt, slot.startsAt)) return { court, slots: [...slots, slot] };
   if (same(slot.endsAt, slots[0].startsAt)) return { court, slots: [slot, ...slots] };
   return { court, slots: [slot] };
+}
+/** The hours a link asks for, when every one of them is still free. */
+export function findSlots(day: VenueDay, wanted: { courtId: string; startsAt: string; hours: number }): PickedSlots | null {
+  const court = day.courts.find((item) => item.id === wanted.courtId);
+  const from = court?.slots.findIndex((slot) => Date.parse(slot.startsAt) === Date.parse(wanted.startsAt)) ?? -1;
+  const slots = from < 0 ? [] : court!.slots.slice(from, from + wanted.hours);
+  return slots.length === wanted.hours && slots.length > 0 && slots.every((slot) => slot.state === 'AVAILABLE') ? { court: court!, slots } : null;
 }
 export const slotsTotal = (slots: Pick<CalendarSlot, 'price'>[]): number => slots.reduce((sum, slot) => sum + slot.price, 0);
 export const hoursLabel = (hours: number): string => `${Number(hours.toFixed(1))} ${hours === 1 ? 'hour' : 'hours'}`;

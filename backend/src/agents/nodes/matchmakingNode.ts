@@ -1,8 +1,6 @@
-import { matchWhen } from '../../utils/matchTime.js';
+import { dayName, matchWhen } from '../../utils/matchTime.js';
 import { AgentState, AgentUpdate } from '../state.js';
 import { searchMatchesTool } from '../tools/searchMatchesTool.js';
-import { MATCHMAKING_SYSTEM_PROMPT } from '../prompts/matchmaking.js';
-import { generateAIText, isAIConfigured } from '../../ai/providerFactory.js';
 import { sharedRAGEngine } from '../../rag/ragEngine.js';
 
 export async function matchmakingNode(state: AgentState): Promise<AgentUpdate> {
@@ -13,6 +11,8 @@ export async function matchmakingNode(state: AgentState): Promise<AgentUpdate> {
     sport,
     area,
     skillLevel,
+    date: state.request.dateFrom,
+    dateTo: state.request.dateTo,
   });
 
   const { matches, totalFound } = searchResult;
@@ -39,6 +39,7 @@ export async function matchmakingNode(state: AgentState): Promise<AgentUpdate> {
       sport ? `sport: ${sport}` : null,
       area ? `area: ${area}` : null,
       skillLevel ? `skill: ${skillLevel}` : null,
+      state.request.dateFrom ? `day: ${[...new Set([state.request.dateFrom, state.request.dateTo!])].map(dayName).join(' to ')}` : null,
     ]
       .filter(Boolean)
       .join(', ');
@@ -54,32 +55,7 @@ export async function matchmakingNode(state: AgentState): Promise<AgentUpdate> {
     };
   }
 
-  // 3. If matches found, synthesize response using Gemini if available, or deterministic summary
-  if (isAIConfigured() && process.env.NODE_ENV !== 'test') {
-    try {
-      const prompt = `User Request: "${message}"
-Live Database Matches Found (${totalFound}):
-${JSON.stringify(matches.map(({ date, startTime, ...match }) => ({ ...match, when: matchWhen(date, startTime) })), null, 2)}
-
-Provide an encouraging athletic summary of the best options found. Mention their sport, date/time, venue/area, open slots, and entry contribution. Remind the player they can view and join these fixtures directly in the Discover tab.`;
-
-      const result = await generateAIText({systemPrompt: MATCHMAKING_SYSTEM_PROMPT, message: prompt, temperature: 0.3, maxTokens: 400});
-
-      const reply = result.message.trim();
-      if (reply) {
-        return {
-          response: reply,
-          synthesis: {provider: result.provider, usedBackup: result.usedBackup ?? false},
-          sources: joinSources.length > 0 ? joinSources : undefined,
-          toolResult: searchResult,
-        };
-      }
-    } catch (err) {
-      // Fallback to deterministic template below
-    }
-  }
-
-  // Deterministic summary when LLM is unavailable
+  // 3. The text is built from the database, so every date, time and fee is the saved one.
   const topMatches = matches.slice(0, 3);
   const matchLines = topMatches.map(
     (m, i) =>

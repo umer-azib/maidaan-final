@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Modal, View, Text, ScrollView, Pressable } from "../theme/Primitives";
+import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "../theme/Icons";
 import { useAuthStore } from "../../store/useAuthStore";
@@ -58,7 +59,7 @@ const COMMON_CHAPTERS = [
     title: "Your AI tools",
     steps: [
       "Use AI Coach for sport-specific techniques, tactics and drills. Choose your sport before asking a training question. Voice features depend on your device and microphone permission.",
-      "Your Assistant helps you find matches and venues, understand app features and check weather. You can reopen both assistants without losing saved account history.",
+      "Ask AI Coach or Your Assistant for your bookings, your matches or a free court, for example: padel tomorrow evening under Rs. 3,000. Book opens the slot picker. The AI never books or cancels for you.",
       "Review all results. An assistant draft never creates a match or changes a join request until you explicitly confirm it. AI coaching is not medical advice.",
     ],
   },
@@ -117,6 +118,7 @@ export function AppGuide() {
   const userId = useAuthStore((state) => state.currentUser?.id);
   const status = useAuthStore((state) => state.authStatus);
   const mode = useAuthStore((state) => state.activeMode);
+  const roles = useAuthStore((state) => state.roles);
   const key = userId ? `maidaan.guide.seen.v1:${userId}` : null;
   useEffect(() => {
     close();
@@ -137,6 +139,12 @@ export function AppGuide() {
     close();
     if (key) void AsyncStorage.setItem(key, "1").catch(() => {});
   };
+  const openSupport = (href: "/support" | "/support?tab=mine") => {
+    dismiss();
+    router.push(href);
+  };
+  // Admins answer queries, so only the other roles can send them.
+  const canAsk = status === "READY" && roles.some((role) => role !== "ADMIN");
   const extra =
     mode in ROLE_CHAPTERS
       ? ROLE_CHAPTERS[mode as keyof typeof ROLE_CHAPTERS]
@@ -220,6 +228,20 @@ export function AppGuide() {
               </View>
             ))}
           </ScrollView>
+          {canAsk ? (
+            <View className="px-5 pt-3 flex-row gap-2 border-t border-white/[0.08]">
+              {([["Contact support", "/support"], ["My queries", "/support?tab=mine"]] as const).map(([title, href]) => (
+                <Pressable
+                  key={title}
+                  accessibilityRole="button"
+                  onPress={() => openSupport(href)}
+                  className="flex-1 min-h-[44px] px-2 rounded-full items-center justify-center border border-[#E85D26]/40 bg-[#E85D26]/10"
+                >
+                  <Text className="text-[#E85D26] text-xs font-bold">{title}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View className="px-5 py-4 border-t border-white/[0.08] flex-row flex-wrap items-center justify-between gap-3">
             <Pressable
               accessibilityRole="button"

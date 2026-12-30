@@ -42,6 +42,7 @@ const ADMIN: DrawerGroup = {
     { title: "Accounts", icon: "people-circle-outline", href: "/admin/accounts" },
     { title: "Venue Approvals", icon: "checkmark-done-outline", href: "/admin/hub-verification" },
     { title: "Reports", icon: "flag-outline", href: "/admin/report-review" },
+    { title: "Support Inbox", icon: "chatbox-ellipses-outline", href: "/admin/support" },
     { title: "Booking Refunds", icon: "cash-outline", href: "/bookings?scope=refunds" },
   ],
 };

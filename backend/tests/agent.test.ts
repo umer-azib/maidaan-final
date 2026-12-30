@@ -312,10 +312,11 @@ async function runTests() {
   });
 
   await test('24. Captain Assistant Security: Authenticated PLAYER asking captain query -> Authorization denial', async () => {
+    // "My pending requests" from a player means the requests they sent, which coachTools.test.ts covers.
     const result = await invokeMaidaanAgent({
       userId: testPlayerId,
       role: 'PLAYER',
-      message: 'Show my pending join requests',
+      message: 'Show pending join requests for my match',
     });
     assert.strictEqual(result.intent, 'CAPTAIN');
     assert.strictEqual(result.toolResult, null, 'Tool execution must be blocked for non-captains');
@@ -640,7 +641,7 @@ async function runTests() {
           'Content-Type': 'application/json',
           Authorization: `Bearer test_token:${defaultCaptainId}:captain@maidaan.pk`,
         },
-        body: JSON.stringify({ message: 'Show my matches' }),
+        body: JSON.stringify({ message: 'Show my matches with open slots' }),
       });
       assert.strictEqual(res.status, 200);
       const data = await res.json();
@@ -657,7 +658,7 @@ async function runTests() {
           'Content-Type': 'application/json',
           Authorization: `Bearer test_token:${testPlayerId}:player@maidaan.pk`,
         },
-        body: JSON.stringify({ message: 'Show my pending join requests' }),
+        body: JSON.stringify({ message: 'Show pending join requests for my match' }),
       });
       assert.strictEqual(res.status, 200);
       const data = await res.json();

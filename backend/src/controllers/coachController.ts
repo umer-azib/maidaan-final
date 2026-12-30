@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { CoachSport, ConversationMessage } from '../ai/types.js';
-import { getAIProvider } from '../ai/providerFactory.js';
-import { runAssistantTurn } from '../services/assistantHistory.js';
+import { invokeMaidaanAgent } from '../agents/graph.js';
+import { runAssistantTurn, type PreviousTurn } from '../services/assistantHistory.js';
 
 const ALLOWED_SPORTS: Set<string> = new Set(['cricket', 'football', 'badminton', 'padel']);
 const MAX_MESSAGE_LENGTH = 1500;
@@ -11,6 +11,16 @@ const MAX_REQUESTS_PER_WINDOW = 20;
 
 // In-memory sliding rate limiter per authenticated user ID
 const userRateLimits = new Map<string, { count: number; windowStart: number }>();
+
+/** Turns sent by a client without saved history. Questions and answers that do not pair up are left out. */
+function pairTurns(conversation: ConversationMessage[] = []): PreviousTurn[] {
+  return conversation.flatMap((turn, index) => {
+    const answer = conversation[index + 1];
+    return turn.role === 'user' && answer?.role === 'assistant'
+      ? [{ question: turn.content, answer: answer.content, toolResult: null, action: null, at: '' }]
+      : [];
+  });
+}
 
 export const CoachController = {
   /**
@@ -131,7 +141,7 @@ export const CoachController = {
       const response = await runAssistantTurn({
         userId, assistant: 'coach', topic: validatedSport, message: trimmedMessage,
         clientMessageId: req.body.clientMessageId, conversationId: req.body.conversationId,
-      }, async () => {
+      }, async (saved) => {
         if (process.env.NODE_ENV === 'test') {
           const testScenario = req.headers['x-test-ai-scenario'];
           if (testScenario === 'empty') {
@@ -156,20 +166,30 @@ export const CoachController = {
           }
         }
 
-        const provider = getAIProvider();
-        const result = await provider.generateCoachResponse({
-          sport: validatedSport,
+        // The same tools as Your Assistant. Who is asking comes only from the login.
+        const result = await invokeMaidaanAgent({
+          userId,
+          role: req.auth?.role,
+          roles: req.auth?.roles,
+          assistant: 'coach',
+          defaultSport: validatedSport,
+          previous: saved.length ? saved : pairTurns(validatedConversation),
           message: trimmedMessage,
-          conversation: validatedConversation,
         });
+        const coaching = result.toolResult?.tool === 'coachingProvider' ? result.toolResult : null;
 
         return {
-          message: result.message,
-          sport: result.sport,
-          provider: result.provider,
-          usedBackup: result.usedBackup ?? false,
+          message: result.response,
+          sport: coaching?.sport ?? validatedSport,
+          // Answers from the database use no AI provider.
+          provider: coaching?.provider ?? 'maidaan',
+          usedBackup: coaching?.usedBackup ?? false,
           isFallback: false,
-          requestId: result.requestId,
+          requestId: coaching?.requestId,
+          intent: result.intent,
+          toolResult: result.toolResult || null,
+          action: result.action || null,
+          sources: result.sources || null,
         };
       });
       res.status(200).json(response);

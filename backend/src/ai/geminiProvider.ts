@@ -49,7 +49,7 @@ export class GeminiAIProvider implements TextAIProvider {
   }
 
   async generateCoachResponse(input: CoachProviderInput): Promise<CoachProviderResponse> {
-    const result = await this.generateText({ ...input, systemPrompt: buildCoachSystemPrompt(input.sport) });
+    const result = await this.generateText({ ...input, systemPrompt: buildCoachSystemPrompt(input.sport, input.skillLevel) });
     return { ...result, sport: input.sport, requestId: `req_${crypto.randomUUID()}` };
   }
 }

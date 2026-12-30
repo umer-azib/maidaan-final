@@ -1,3 +1,4 @@
+import { decodeImage } from "../utils/image.js";
 import { announceSlots } from "../socket/socketServer.js";
 import { Request, Response } from "express";
 import crypto from "node:crypto";
@@ -381,33 +382,7 @@ export function uploadImage(bucket: "hub-photos" | "profile-photos") {
         429,
         "Photo upload limit reached. Please try again later.",
       );
-    const value = req.body.base64;
-    if (
-      typeof value !== "string" ||
-      value.length > 7000000 ||
-      !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
-    )
-      throw new VenueError(400, "Select a JPEG, PNG or WebP photo under 5 MB.");
-    const data = Buffer.from(value, "base64");
-    let type = "",
-      extension = "";
-    if (data[0] === 255 && data[1] === 216 && data[2] === 255) {
-      type = "image/jpeg";
-      extension = "jpg";
-    } else if (
-      data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    ) {
-      type = "image/png";
-      extension = "png";
-    } else if (
-      data.subarray(0, 4).toString() === "RIFF" &&
-      data.subarray(8, 12).toString() === "WEBP"
-    ) {
-      type = "image/webp";
-      extension = "webp";
-    }
-    if (!type || data.length > 5242880)
-      throw new VenueError(400, "Select a JPEG, PNG or WebP photo under 5 MB.");
+    const { data, type, extension } = decodeImage(req.body.base64);
     quota.count++;
     const path = `${owner}/${crypto.randomUUID()}.${extension}`;
     const { error } = await supabaseAdmin.storage

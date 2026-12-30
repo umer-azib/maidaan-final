@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, clockLabel, dayLabel, monthWeeks, moveMonth, pakistanToday, slotTime, stateLabel, stateNow } from "../mobile/utils/venueCalendar.ts";
+import { addDays, clockLabel, dayLabel, findSlots, monthWeeks, moveMonth, pakistanToday, slotTime, stateLabel, stateNow } from "../mobile/utils/venueCalendar.ts";
 
 test("days and times are Pakistan time", () => {
   assert.equal(pakistanToday(Date.parse("2026-12-30T18:59:00Z")), "2026-12-30");
@@ -29,4 +29,14 @@ test("a started slot says the time passed, whatever it was before", () => {
   }
   assert.equal(stateLabel("PASSED", null), "Time passed");
   assert.deepEqual([1, 3].map((n) => stateLabel("OPEN_MATCH", n)), ["Open match, 1 spot left", "Open match, 3 spots left"]);
+});
+
+test("a Book link chooses its hours only while all of them are free", () => {
+  const slot = (hour, state = "AVAILABLE") => ({ startsAt: `2027-01-05T${hour}:00:00+05:00`, state, price: 3000 });
+  const day = { courts: [{ id: "a", slots: [slot("18"), slot("19"), slot("20", "BOOKED")] }] };
+  const wanted = (startsAt, hours, courtId = "a") => findSlots(day, { courtId, startsAt, hours })?.slots.length ?? null;
+  assert.equal(wanted("2027-01-05T13:00:00.000Z", 2), 2);
+  assert.equal(wanted("2027-01-05T14:00:00.000Z", 2), null, "the second hour is booked");
+  assert.equal(wanted("2027-01-05T15:00:00.000Z", 2), null, "the day ends first");
+  assert.equal(wanted("2027-01-05T13:00:00.000Z", 1, "b"), null);
 });

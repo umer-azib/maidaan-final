@@ -10,8 +10,6 @@ import {
 } from '../actions/captainActionTools.js';
 import { actionStore } from '../actions/actionStore.js';
 import { extractCreateMatchParams } from '../actions/extractActionParams.js';
-import { CAPTAIN_SYSTEM_PROMPT } from '../prompts/captain.js';
-import { generateAIText, isAIConfigured } from '../../ai/providerFactory.js';
 import { sharedRAGEngine } from '../../rag/ragEngine.js';
 
 export async function captainNode(state: AgentState): Promise<AgentUpdate> {
@@ -263,30 +261,6 @@ export async function captainNode(state: AgentState): Promise<AgentUpdate> {
       };
     }
 
-    if (isAIConfigured() && process.env.NODE_ENV !== 'test') {
-      try {
-        const prompt = `User Query: "${message}"
-Live Join Requests for Captain (${requests.length} total, ${pendingCount} pending):
-${JSON.stringify(requests.map(({ createdAt: _sentAt, ...request }) => request), null, 2)}
-
-Provide a structured summary of the pending player requests. Mention applicant names, match titles, skill levels, and notes.`;
-
-        const result = await generateAIText({systemPrompt: CAPTAIN_SYSTEM_PROMPT, message: prompt, temperature: 0.2, maxTokens: 350});
-
-        const reply = result.message.trim();
-        if (reply) {
-          return {
-            response: reply,
-          synthesis: {provider: result.provider, usedBackup: result.usedBackup ?? false},
-            toolResult: requestResult,
-            sources: captainSources.length > 0 ? captainSources : undefined,
-          };
-        }
-      } catch {
-        // Fallback
-      }
-    }
-
     const requestLines = requests.slice(0, 5).map((r, i) => {
       const note = r.message ? ` — "${r.message}"` : '';
       return `${i + 1}. **${r.playerName}** (${r.skillLevel}) for *${r.matchTitle}* [${r.status}]${note}`;
@@ -325,30 +299,6 @@ Provide a structured summary of the pending player requests. Mention applicant n
       toolResult: matchResult,
       sources: captainSources.length > 0 ? captainSources : undefined,
     };
-  }
-
-  if (isAIConfigured() && process.env.NODE_ENV !== 'test') {
-    try {
-      const prompt = `User Query: "${message}"
-Live Captain Fixtures (${total} fixtures, ${openSlotsCount} total open slots):
-${JSON.stringify(matches.map(({ date, startTime, ...match }) => ({ ...match, when: matchWhen(date, startTime) })), null, 2)}
-
-Provide an organized summary of the captain's fixtures and open slots. Mention date/time, venue, sport, and remaining spots.`;
-
-      const result = await generateAIText({systemPrompt: CAPTAIN_SYSTEM_PROMPT, message: prompt, temperature: 0.2, maxTokens: 350});
-
-      const reply = result.message.trim();
-      if (reply) {
-        return {
-          response: reply,
-          synthesis: {provider: result.provider, usedBackup: result.usedBackup ?? false},
-          toolResult: matchResult,
-          sources: captainSources.length > 0 ? captainSources : undefined,
-        };
-      }
-    } catch {
-      // Fallback
-    }
   }
 
   const matchLines = matches.map((m, i) => {

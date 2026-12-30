@@ -17,6 +17,7 @@ import { router } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { AmbientGlowOverlay } from "../../components/ui/AmbientCanvas";
+import { AssistantResults } from "../../components/concierge/AssistantResults";
 import { AssistantMarkdownText } from "../../components/ui/AssistantMarkdownText";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useStore } from "zustand";
@@ -387,6 +388,7 @@ export default function AICoachScreen() {
         sport: selectedSport,
         text: message.text,
         timestamp: dateAndTime(message.createdAt),
+        details: message.details,
       })),
   ];
   useEffect(() => {
@@ -783,6 +785,15 @@ export default function AICoachScreen() {
                     </Text>
                   )}
 
+                  {isCoach && msg.details ? (
+                    <AssistantResults
+                      {...msg.details}
+                      onActionComplete={(updated) => {
+                        if (userId) assistantHistory.updateAction(userId, "coach", selectedSport, msg.id, updated);
+                      }}
+                    />
+                  ) : null}
+
                   {/* Structured Tactical Drill Breakdown Card */}
                   {msg.drillPlan && (
                     <View className="mt-4 pt-3.5 border-t border-white/[0.08]">
@@ -998,7 +1009,7 @@ export default function AICoachScreen() {
               value={inputText}
               editable={!isHistoryBusy}
               onChangeText={setInputText}
-              placeholder={`Ask Coach about ${SPORT_CONFIG[selectedSport].label.toLowerCase()} drills, tactics...`}
+              placeholder={`Ask about ${SPORT_CONFIG[selectedSport].label.toLowerCase()} tips, courts, bookings...`}
               placeholderTextColor="#5C616A"
               style={{ color: "#FFFFFF" }}
               className="flex-1 py-3 text-white text-sm font-medium"

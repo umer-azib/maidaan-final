@@ -15,6 +15,19 @@ export interface Schedule {
   courts: { id: string; hours: OpeningHours[] | null }[];
   closedDates: { date: string; reason: string }[];
 }
+/** The free hours of one court on one day, each as [start, price]. */
+export interface FreeCourtDay {
+  venueId: string;
+  venueName: string;
+  location: string;
+  areaId: string | null;
+  subAreaId: string | null;
+  isDemo: boolean;
+  courtId: string;
+  courtName: string;
+  date: string;
+  slots: [startsAt: string, price: number][];
+}
 type LinkedMatch = MatchDetails & { area: string };
 
 /** The calendar and pay-at-venue bookings. The rules live in migrations 20261230000007 and 20261230000010. */
@@ -26,6 +39,8 @@ export const SlotRepo = {
     runRpc('save_venue_schedule', { p_venue: venueId, p_hours: hours, p_courts: courts, p_closed: closedDates, p_confirm: confirm }),
   reserve: (userId: string, courtId: string, startsAt: string[], total: number, match: LinkedMatch | null): Promise<RuleResult> =>
     runRpc('reserve_slots', { p_user: userId, p_court: courtId, p_starts: startsAt, p_total: total, p_match: match }),
+  freeSlots: (userId: string, sport: string, from: string, to: string): Promise<FreeCourtDay[]> =>
+    runRpc('find_free_slots', { p_user: userId, p_sport: sport, p_from: from, p_to: to }),
   addMatch: (userId: string, bookingId: string, match: LinkedMatch): Promise<RuleResult> =>
     runRpc('create_booking_match', { p_user: userId, p_booking: bookingId, p_match: match }),
   cancel: (actorId: string, bookingId: string, reason: string | null, cancelMatch: boolean): Promise<RuleResult> =>

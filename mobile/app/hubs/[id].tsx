@@ -21,7 +21,7 @@ import { venueService } from "../../services/venueService";
 import { chatService } from "../../services/chatService";
 import { useAuthStore } from "../../store/useAuthStore";
 export default function PublicHub() {
-  const { id } = useLocalSearchParams<{ id: string }>(),
+  const { id, date, courtId, startsAt, hours } = useLocalSearchParams<{ id: string; date?: string; courtId?: string; startsAt?: string; hours?: string }>(),
     currentId = useAuthStore((s) => s.currentUser?.id);
   const [hub, setHub] = useState<Venue | null>(null),
     [loading, setLoading] = useState(true),
@@ -156,7 +156,7 @@ export default function PublicHub() {
             value={sport}
             onChange={setSport}
           />
-          <VenueCalendar venueId={hub.id} sport={sport} picked={picked} reloadKey={calendarKey} onPick={setPicked} onOpen={openSlot} />
+          <VenueCalendar venueId={hub.id} sport={sport} picked={picked} reloadKey={calendarKey} initial={date && courtId && startsAt ? { date, courtId, startsAt, hours: Number(hours) || 1 } : undefined} onPick={setPicked} onOpen={openSlot} />
           <Text style={styles.heading}>Courts</Text>
           {hub.spaces
             .filter((s) => sport === "All" || s.sport === sport)

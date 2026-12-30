@@ -5,6 +5,9 @@ export interface SearchMatchesInput {
   sport?: Sport;
   area?: string;
   skillLevel?: SkillLevel;
+  /** YYYY-MM-DD, Pakistan time. */
+  date?: string;
+  dateTo?: string;
 }
 
 export async function searchMatchesTool(input: SearchMatchesInput): Promise<MatchSearchResult> {
@@ -12,6 +15,8 @@ export async function searchMatchesTool(input: SearchMatchesInput): Promise<Matc
     sport: input.sport,
     area: input.area,
     skillLevel: input.skillLevel,
+    date: input.date,
+    dateTo: input.dateTo,
   });
 
   const normalized: MatchSummary[] = allMatches.map((m) => ({

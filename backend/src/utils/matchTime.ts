@@ -17,3 +17,14 @@ export function matchWhen(date: string, startTime: string): string {
   const [weekday, number, month] = [day.toUTCString().slice(0, 3), day.getUTCDate(), day.toUTCString().slice(8, 11)];
   return `${weekday} ${number} ${month}, ${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
+
+const clockTime = (value: string): string => {
+  const time = new Date(Date.parse(value) + PAKISTAN);
+  return `${time.getUTCHours() % 12 || 12}:${String(time.getUTCMinutes()).padStart(2, '0')} ${time.getUTCHours() < 12 ? 'AM' : 'PM'}`;
+};
+/** "Thu 31 Dec" in Pakistan, from a day or a moment. */
+export const dayName = (value: string): string =>
+  matchWhen(value.length === 10 ? value : new Date(Date.parse(value) + PAKISTAN).toISOString().slice(0, 10), '00:00').split(',')[0];
+/** "7:00 PM to 9:00 PM", Pakistan time. */
+export const span = (from: string, to: string): string => `${clockTime(from)} to ${clockTime(to)}`;
+export const rupees = (amount: number): string => `Rs. ${amount.toLocaleString('en-PK')}`;

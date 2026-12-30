@@ -6,7 +6,7 @@ import { socketService } from "../../services/socketService";
 import type { CalendarCourt, CalendarSlot, SlotState, VenueDay } from "../../types/calendar";
 import {
   addDays, clockLabel, dayLabel, isNextDay, pakistanToday, pickSlot, rupees, slotTime, stateLabel, stateNow, type PickedSlots,
-  shortTimes,
+  shortTimes, findSlots,
 } from "../../utils/venueCalendar";
 import { MonthPicker } from "./MonthPicker";
 import { Action, Notice, styles } from "./VenueUI";
@@ -23,6 +23,8 @@ interface Props {
   onlyAvailable?: boolean;
   /** Changes when something else on the screen changed the slots. */
   reloadKey?: number;
+  /** Opens on this day with these hours chosen, when they are still free. */
+  initial?: { date: string; courtId: string; startsAt: string; hours: number };
 }
 
 const STATE_COLORS: Record<SlotState, string> = {
@@ -35,15 +37,16 @@ const STATE_COLORS: Record<SlotState, string> = {
 };
 
 /** Choose a day, then see every court's slots for that day. The server decides each slot's state. */
-export function VenueCalendar({ venueId, sport = "All", onOpen, picked = null, onPick, onlyAvailable = false, reloadKey = 0 }: Props) {
+export function VenueCalendar({ venueId, sport = "All", onOpen, picked = null, onPick, onlyAvailable = false, reloadKey = 0, initial }: Props) {
   const [today, setToday] = useState(pakistanToday);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initial && initial.date > today ? initial.date : today);
   const [day, setDay] = useState<VenueDay | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const clockOffset = useRef(0);
   const latest = useRef(0);
   const lastDate = addDays(today, 60);
+  const wanted = useRef(initial);
 
   const load = useCallback(async () => {
     const order = ++latest.current;
@@ -55,9 +58,14 @@ export function VenueCalendar({ venueId, sport = "All", onOpen, picked = null, o
       setToday(next.today);
       setDay(next);
       setError(null);
+      // Chosen once. After that the choice belongs to the person.
+      const choice = wanted.current && next.date === wanted.current.date && !next.isOwner ? findSlots(next, wanted.current) : null;
+      wanted.current = undefined;
+      if (choice) onPick?.(choice);
     } catch (e) {
       if (order === latest.current) setError((e as Error).message);
     }
+    // onPick is only used for the first load.
   }, [venueId, date]);
 
   useEffect(() => {

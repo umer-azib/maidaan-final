@@ -18,7 +18,9 @@ export type NotificationType =
   | 'VENUE_APPROVED'
   | 'VENUE_REJECTED'
   | 'VENUE_CHANGES_NEEDED'
-  | 'CAPTAIN_ACCESS';
+  | 'CAPTAIN_ACCESS'
+  | 'SUPPORT_QUERY'
+  | 'SUPPORT_REPLY';
 
 export interface InAppNotification {
   id: string;
@@ -32,6 +34,7 @@ export interface InAppNotification {
   roomId?: string | null;
   bookingId?: string | null;
   venueId?: string | null;
+  supportQueryId?: string | null;
   /** How many chat messages this one notification stands for. */
   messageCount?: number;
   isRead: boolean;

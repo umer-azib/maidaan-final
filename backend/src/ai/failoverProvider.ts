@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { AIProviderError, TextAIProvider, CoachProviderInput, CoachProviderResponse, TextGenerationInput, TextGenerationResponse } from './types.js';
+import { withoutPrivateDetails } from '../agents/understand/privacy.js';
 import { buildCoachSystemPrompt } from './coachPrompt.js';
 
 /** Try each provider once, then report unavailability without fabricating AI output. */
@@ -8,7 +9,13 @@ export class FailoverAIProvider implements TextAIProvider {
 
   constructor(private readonly providers: TextAIProvider[]) {}
 
-  async generateText(input: TextGenerationInput): Promise<TextGenerationResponse> {
+  /** Every AI request passes here, so private details are taken out in one place. */
+  async generateText(original: TextGenerationInput): Promise<TextGenerationResponse> {
+    const input: TextGenerationInput = {
+      ...original,
+      message: withoutPrivateDetails(original.message),
+      ...(original.conversation ? { conversation: original.conversation.map((turn) => ({ ...turn, content: withoutPrivateDetails(turn.content) })) } : {}),
+    };
     for (const [index, provider] of this.providers.entries()) {
       try {
         const result = await provider.generateText(input);
@@ -23,7 +30,7 @@ export class FailoverAIProvider implements TextAIProvider {
   }
 
   async generateCoachResponse(input: CoachProviderInput): Promise<CoachProviderResponse> {
-    const result = await this.generateText({ ...input, systemPrompt: buildCoachSystemPrompt(input.sport) });
+    const result = await this.generateText({ ...input, systemPrompt: buildCoachSystemPrompt(input.sport, input.skillLevel) });
     return { ...result, sport: input.sport, requestId: `req_${crypto.randomUUID()}` };
   }
 }

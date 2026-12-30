@@ -22,23 +22,14 @@ import {
   useAssistantThread,
 } from "../store/useAssistantHistory";
 import type { ConciergeMessage } from "../types/assistantHistory";
-import {
-  CaptainActionSummary,
-  AgentMatchData,
-  AgentHubData,
-  AgentWeatherData,
-  AgentJoinRequestData,
-} from "../services/agentService";
-import { MatchResultCards } from "../components/concierge/MatchResultCards";
-import { HubResultCards } from "../components/concierge/HubResultCards";
-import { WeatherResultCard } from "../components/concierge/WeatherResultCard";
-import { CaptainConfirmationCard } from "../components/concierge/CaptainConfirmationCard";
-import { CaptainRequestCard } from "../components/concierge/CaptainRequestCard";
-import { SourceChips } from "../components/concierge/SourceChips";
+import type { CaptainActionSummary } from "../services/agentService";
+import { AssistantResults } from "../components/concierge/AssistantResults";
 import { AssistantMarkdownText } from "../components/ui/AssistantMarkdownText";
 
 const PLAYER_PROMPT_SUGGESTIONS = [
   "Find me a football match",
+  "Any padel courts free tomorrow evening?",
+  "Show my bookings",
   "Find a verified Padel hub near DHA",
   "Should I play cricket outside tomorrow?",
   "What does verified hub mean?",
@@ -108,7 +99,7 @@ export default function ConciergeScreen() {
     msgId: string,
     updatedAction: CaptainActionSummary,
   ) => {
-    if (userId) assistantHistory.updateAction(userId, msgId, updatedAction);
+    if (userId) assistantHistory.updateAction(userId, "concierge", "main", msgId, updatedAction);
   };
 
   return (
@@ -248,18 +239,6 @@ export default function ConciergeScreen() {
             messages.map((msg) => {
               const isUser = msg.role === "user";
 
-              // Extract structured data from toolResult if present
-              const matchesList: AgentMatchData[] =
-                (msg.toolResult?.matches as AgentMatchData[]) || [];
-              const hubsList: AgentHubData[] =
-                (msg.toolResult?.hubs as AgentHubData[]) || [];
-              const weatherObj: AgentWeatherData | null =
-                msg.intent === "WEATHER" && msg.toolResult
-                  ? (msg.toolResult as unknown as AgentWeatherData)
-                  : null;
-              const pendingRequests: AgentJoinRequestData[] =
-                (msg.toolResult?.requests as AgentJoinRequestData[]) || [];
-
               return (
                 <View
                   key={msg.id}
@@ -318,40 +297,13 @@ export default function ConciergeScreen() {
                       </Pressable>
                     ) : null}
 
-                    {/* Matchmaking Structured Cards */}
-                    {matchesList.length > 0 ? (
-                      <MatchResultCards matches={matchesList} />
-                    ) : null}
-
-                    {/* Hub Discovery Structured Cards */}
-                    {hubsList.length > 0 ? (
-                      <HubResultCards hubs={hubsList} />
-                    ) : null}
-
-                    {/* Weather Suitability Card */}
-                    {weatherObj ? (
-                      <WeatherResultCard weather={weatherObj} />
-                    ) : null}
-
-                    {/* Captain Pending Requests */}
-                    {pendingRequests.length > 0 ? (
-                      <CaptainRequestCard requests={pendingRequests} />
-                    ) : null}
-
-                    {/* Captain Action Confirmation Card */}
-                    {msg.action ? (
-                      <CaptainConfirmationCard
-                        action={msg.action}
-                        onActionComplete={(updated) =>
-                          handleActionComplete(msg.id, updated)
-                        }
-                      />
-                    ) : null}
-
-                    {/* Knowledge Sources Attribution Chips */}
-                    {msg.sources && msg.sources.length > 0 ? (
-                      <SourceChips sources={msg.sources} />
-                    ) : null}
+                    <AssistantResults
+                      intent={msg.intent}
+                      toolResult={msg.toolResult}
+                      action={msg.action}
+                      sources={msg.sources}
+                      onActionComplete={(updated) => handleActionComplete(msg.id, updated)}
+                    />
 
                     {/* User timestamp */}
                     {isUser ? (

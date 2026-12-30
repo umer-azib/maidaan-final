@@ -12,7 +12,7 @@ test("each role gets its own menu", () => {
   const captain = titles("PLAYER", "TEAM_CAPTAIN");
   for (const title of [...player, "Captain Desk", "Matches I Manage", "Join Requests", "My Team"]) assert.ok(captain.includes(title), title);
   assert.deepEqual(titles("HUB_OWNER"), ["My Venues", "Venue Bookings", "Notifications", "Edit Profile", "Help"]);
-  assert.deepEqual(titles("ADMIN"), ["Admin Center", "Accounts", "Venue Approvals", "Reports", "Booking Refunds", "Notifications"]);
+  assert.deepEqual(titles("ADMIN"), ["Admin Center", "Accounts", "Venue Approvals", "Reports", "Support Inbox", "Booking Refunds", "Notifications"]);
 });
 
 test("several roles never repeat a group or a link, and every link has a page", () => {

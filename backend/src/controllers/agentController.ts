@@ -75,10 +75,12 @@ export const AgentController = {
       const response = await runAssistantTurn({
         userId, assistant: 'concierge', topic: 'main', message: trimmedMessage,
         clientMessageId: req.body.clientMessageId, conversationId: req.body.conversationId,
-      }, async () => {
+      }, async (previous) => {
         const graphResult = await invokeMaidaanAgent({
           userId,
           role,
+          roles: req.auth?.roles,
+          previous,
           message: trimmedMessage,
           requestId,
         });

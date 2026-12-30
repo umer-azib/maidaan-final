@@ -8,6 +8,8 @@ import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
 import * as Speech from "expo-speech";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { useAuthStore } from "../../store/useAuthStore";
+import type { AgentIntent } from "../../services/agentService";
+import { AssistantResults } from "../../components/concierge/AssistantResults";
 import { coachService } from "../../services/coachService";
 import { speechRecognitionService } from "../../services/speechRecognitionService";
 import { CoachSport, CoachConversationMessage } from "../../types";
@@ -180,9 +182,13 @@ export default function VoiceCoachScreen() {
     SPORT_CONFIG[selectedSport].defaultVoiceQuery,
   );
   const [partialTranscript, setPartialTranscript] = useState<string>("");
+  /** A court search that still needs a sport or a day. The next answer completes it. */
+  const unfinishedSearch = useRef("");
   const [coachResponse, setCoachResponse] = useState<{
     text: string;
     timestamp: string;
+    intent?: AgentIntent;
+    toolResult?: Record<string, unknown> | null;
   } | null>({
     text: "Your footwork on the backhand needs to be quicker. Try the lateral shuffle drill for 3 minutes.",
     timestamp: "JUST NOW",
@@ -215,6 +221,7 @@ export default function VoiceCoachScreen() {
     setIsSpeaking(false);
     setSelectedSport(sport);
     setActiveQuery(SPORT_CONFIG[sport].defaultVoiceQuery);
+    unfinishedSearch.current = "";
     setCoachResponse(null);
     setErrorMessage(null);
     setPartialTranscript("");
@@ -316,18 +323,22 @@ export default function VoiceCoachScreen() {
     try {
       const response = await coachService.sendCoachMessage({
         sport: selectedSport,
-        message: trimmed,
+        message: `${unfinishedSearch.current} ${trimmed}`.trim().slice(0, 1500),
         conversation: conversationHistory.slice(-10),
       });
 
       if (response.data?.message) {
-        const answer = response.data.message;
+        const { message: answer, intent, toolResult } = response.data;
+        unfinishedSearch.current = toolResult?.question ? `${unfinishedSearch.current} ${trimmed}`.trim() : "";
         setCoachResponse({
           text: answer,
           timestamp: "JUST NOW",
+          intent,
+          toolResult,
         });
 
-        setConversationHistory((prev) => [
+        // Only coaching turns go back to the AI, never answers about bookings or matches.
+        if (!intent || intent === "COACHING") setConversationHistory((prev) => [
           ...prev.slice(-8),
           { role: "user", content: trimmed.slice(0, 1500) },
           { role: "assistant", content: answer.slice(0, 1500) },
@@ -409,6 +420,7 @@ export default function VoiceCoachScreen() {
     speechRecognitionService.cancelListening();
     if (meterIntervalRef.current) clearInterval(meterIntervalRef.current);
     setSessionState("idle");
+    unfinishedSearch.current = "";
     setCoachResponse(null);
     setErrorMessage(null);
     setPartialTranscript("");
@@ -580,6 +592,8 @@ export default function VoiceCoachScreen() {
                 ? `“${activeQuery}”`
                 : "Your inquiry transcript and AI coaching recommendations will appear here.")}
           </Text>
+
+          {coachResponse ? <AssistantResults intent={coachResponse.intent} toolResult={coachResponse.toolResult} /> : null}
 
           {errorMessage && (
             <View className="mt-3 p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30">

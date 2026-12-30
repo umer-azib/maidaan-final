@@ -14,6 +14,7 @@ import adminRoutes from './routes/adminRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
 import weatherRoutes from './routes/weatherRoutes.js';
+import supportRoutes from './routes/supportRoutes.js';
 import agentRoutes from './routes/agentRoutes.js';
 import assistantHistoryRoutes from './routes/assistantHistoryRoutes.js';
 import { SlotController } from './controllers/slotController.js';
@@ -44,6 +45,7 @@ app.use(
 );
 app.use('/api/hub/photos', express.json({ limit: '7mb' }));
 app.use('/api/profile/player/photo', express.json({ limit: '7mb' }));
+app.use('/api/support', express.json({ limit: '7mb' }));
 app.post('/api/payments/safepay/webhook',express.raw({type:'application/json',limit:'128kb'}),BookingController.safepayWebhook);
 app.post('/api/payments/jazzcash/return',express.urlencoded({extended:false,limit:'32kb'}),express.json({limit:'32kb'}),BookingController.jazzcashReturn);
 app.get('/api/payments/return',BookingController.returnPage);
@@ -82,6 +84,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/coach', coachRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/agent', agentRoutes);
+app.use('/api/support', supportRoutes);
 
 // 404 handler for API routes
 app.use('/api/*', (_req, res) => {

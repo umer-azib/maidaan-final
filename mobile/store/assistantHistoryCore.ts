@@ -182,9 +182,9 @@ export function createAssistantHistoryStore(deps: HistoryDependencies) {
       } catch (error) { if (current(userId, sessionGeneration)) change(key, {error: errorText(error)}); }
       finally { if (current(userId, sessionGeneration)) change(key, {clearing: false}); }
     },
-    updateAction(userId: string, messageId: string, action: CaptainActionSummary) {
+    updateAction(userId: string, assistant: AssistantKind, topic: string, messageId: string, action: CaptainActionSummary) {
       if (!current(userId)) return;
-      const key = keyFor(userId, 'concierge', 'main');
+      const key = keyFor(userId, assistant, topic);
       change(key, {messages: read(key).messages.map(message => message.id === messageId ? {...message, details: {...message.details, action}} : message)}); save(key);
     },
     async loadSport(userId: string, fallback: CoachSport) {

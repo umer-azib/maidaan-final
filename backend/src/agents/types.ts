@@ -8,6 +8,10 @@ export type AgentIntent =
   | 'GENERAL'
   | 'HUB_DISCOVERY'
   | 'CAPTAIN'
+  | 'MY_BOOKINGS'
+  | 'MY_MATCHES'
+  | 'SLOT_SEARCH'
+  | 'PRIVATE'
   | 'ADMIN';
 
 export interface AgentClassificationResult {
@@ -139,6 +143,70 @@ export interface CoachingResult {
   usedBackup?: boolean;
 }
 
+export interface BookingSummary {
+  id: string;
+  venueName: string;
+  courtName: string;
+  sport: Sport;
+  startsAt: string;
+  endsAt: string;
+  /** Rupees. */
+  total: number;
+  stage: 'UPCOMING' | 'CURRENT' | 'PAST';
+  status: 'CONFIRMED' | 'PAYMENT_PENDING' | 'CANCELLED' | 'EXPIRED';
+  /** True for a booking at one of the person's own venues. */
+  atMyVenue: boolean;
+}
+export interface MyBookingsResult {
+  tool: 'myBookingsTool';
+  bookings: BookingSummary[];
+  total: number;
+}
+
+export interface MyPlaySummary {
+  matchId: string;
+  title: string;
+  sport: Sport;
+  date: string;
+  startTime: string;
+  venueName: string;
+  kind: 'MATCH' | 'REQUEST' | 'INVITE';
+  /** "Captain", "Playing", "Waiting for an answer" and so on. */
+  status: string;
+}
+export interface MyMatchesResult {
+  tool: 'myMatchesTool';
+  items: MyPlaySummary[];
+  total: number;
+}
+
+export interface SlotOption {
+  venueId: string;
+  venueName: string;
+  location: string;
+  demoListing: boolean;
+  courtId: string;
+  courtName: string;
+  date: string;
+  hours: number;
+  startsAt: string;
+  endsAt: string;
+  /** Rupees for all the hours. */
+  total: number;
+  /** Set when nothing fitted: which wish this option comes closest to meeting. */
+  nearest?: 'TIME' | 'AREA' | 'PRICE' | 'DAY';
+}
+export interface SlotSearchResult {
+  tool: 'findSlotsTool';
+  criteria: SlotRequest;
+  options: SlotOption[];
+  /** Courts that fit every wish. */
+  totalFound: number;
+  question?: 'SPORT' | 'DAY' | 'SPORT_AND_DAY';
+  problem?: 'OUTSIDE_LAHORE' | 'DATE_PASSED' | 'DATE_TOO_FAR';
+}
+
+import type { SlotRequest } from './understand/slotRequest.js';
 import { CaptainActionSummary } from './actions/types.js';
 export * from './actions/types.js';
 
@@ -152,6 +220,9 @@ export type AgentToolName =
   | 'prepareAcceptJoinRequestAction'
   | 'prepareRejectJoinRequestAction'
   | 'executeCaptainAction'
+  | 'myBookingsTool'
+  | 'myMatchesTool'
+  | 'findSlotsTool'
   | 'coachingProvider'
   | 'none';
 
@@ -162,6 +233,9 @@ export type AgentToolResult =
   | CaptainMatchesResult
   | CaptainJoinRequestsResult
   | CoachingResult
+  | MyBookingsResult
+  | MyMatchesResult
+  | SlotSearchResult
   | null;
 
 // ---------------------------------------------------------------------------

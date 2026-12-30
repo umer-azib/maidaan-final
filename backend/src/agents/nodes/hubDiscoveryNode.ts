@@ -2,19 +2,7 @@ import { areaForAddress, placeName } from '../../config/locations.js';
 import { DEMO_LISTING } from '../../utils/publicContact.js';
 import { AgentState, AgentUpdate } from '../state.js';
 import { searchHubsTool } from '../tools/searchHubsTool.js';
-import type { HubSummary } from '../types.js';
-import { HUB_DISCOVERY_SYSTEM_PROMPT } from '../prompts/hubDiscovery.js';
-import { generateAIText, isAIConfigured } from '../../ai/providerFactory.js';
 import { sharedRAGEngine } from '../../rag/ragEngine.js';
-
-/** What the model may read about a venue. */
-function describeHub({ id: _id, isVerified, demoListing, contactNumber, ...hub }: HubSummary) {
-  return {
-    ...hub,
-    ...(contactNumber ? { contactNumber } : {}),
-    ...(demoListing ? { listing: DEMO_LISTING } : { isVerified }),
-  };
-}
 
 export async function hubDiscoveryNode(state: AgentState): Promise<AgentUpdate> {
   const { sport, message } = state;
@@ -67,34 +55,7 @@ export async function hubDiscoveryNode(state: AgentState): Promise<AgentUpdate> 
     };
   }
 
-  // 4. Synthesize with Gemini if available in non-test mode
-  if (isAIConfigured() && process.env.NODE_ENV !== 'test') {
-    try {
-      const prompt = `User Query: "${message}"
-Live Database Hubs Found (${totalFound}):
-${JSON.stringify(hubs.map(describeHub), null, 2)}
-
-Provide a clear, athletic summary of these sports hubs. Mention their venue name, location, courts count, and the verified status or listing line, whichever is given. Remind the user they can view venue details on the Discover map.`;
-
-      const result = await generateAIText({systemPrompt: HUB_DISCOVERY_SYSTEM_PROMPT, message: prompt, temperature: 0.2, maxTokens: 350});
-
-      const reply = result.message.trim();
-      // The model must not vouch for demo venues, so such an answer is replaced by the plain list.
-      const vouchesForDemo = hubs.some((hub) => hub.demoListing) && /verified|reviewed/i.test(reply);
-      if (reply && !vouchesForDemo) {
-        return {
-          response: reply,
-          synthesis: {provider: result.provider, usedBackup: result.usedBackup ?? false},
-          sources: hubSources.length > 0 ? hubSources : undefined,
-          toolResult: hubResult,
-        };
-      }
-    } catch {
-      // Fallback to deterministic template
-    }
-  }
-
-  // 5. Deterministic fallback response
+  // 4. The text is built from the database, and venue details never go to the AI.
   const hubLines = hubs.map((h, i) => {
     const verifiedBadge = h.isVerified && !h.demoListing ? ' [Verified Hub]' : '';
     const sportsList = h.sports.map((s) => s.toUpperCase()).join(', ');

@@ -6,7 +6,11 @@ export type AgentIntent =
   | 'WEATHER'
   | 'GENERAL'
   | 'HUB_DISCOVERY'
-  | 'CAPTAIN';
+  | 'CAPTAIN'
+  | 'MY_BOOKINGS'
+  | 'MY_MATCHES'
+  | 'SLOT_SEARCH'
+  | 'PRIVATE';
 
 export type AgentToolName =
   | 'searchMatchesTool'
@@ -93,6 +97,44 @@ export interface AgentHubData {
   location: string;
   courtCount: number;
   isVerified: boolean;
+}
+
+export interface AgentBooking {
+  id: string;
+  venueName: string;
+  courtName: string;
+  startsAt: string;
+  endsAt: string;
+  total: number;
+  stage: 'UPCOMING' | 'CURRENT' | 'PAST';
+  status: 'CONFIRMED' | 'PAYMENT_PENDING' | 'CANCELLED' | 'EXPIRED';
+  atMyVenue: boolean;
+}
+
+export interface AgentPlayItem {
+  matchId: string;
+  title: string;
+  date: string;
+  startTime: string;
+  venueName: string;
+  kind: 'MATCH' | 'REQUEST' | 'INVITE';
+  status: string;
+}
+
+/** A free court from the database, with the price of all its hours. */
+export interface AgentSlotOption {
+  venueId: string;
+  venueName: string;
+  demoListing: boolean;
+  courtId: string;
+  courtName: string;
+  /** The venue's day. A slot after midnight belongs to the evening before. */
+  date: string;
+  hours: number;
+  startsAt: string;
+  endsAt: string;
+  total: number;
+  nearest?: 'TIME' | 'AREA' | 'PRICE' | 'DAY';
 }
 
 export interface AgentWeatherData {

@@ -73,6 +73,9 @@ const getNotificationKicker = (type: NotificationType | string): string => {
       return "Your venue";
     case "CAPTAIN_ACCESS":
       return "Your account";
+    case "SUPPORT_QUERY":
+    case "SUPPORT_REPLY":
+      return "Support";
     default:
       return "Match update";
   }
@@ -84,6 +87,9 @@ const getNotificationIcon = (type: NotificationType | string) => {
       return <Ionicons name="person-add" size={18} color="#3D4438" />;
     case "CHAT_MESSAGE":
       return <Ionicons name="chatbubbles" size={18} color="#E85D26" />;
+    case "SUPPORT_QUERY":
+    case "SUPPORT_REPLY":
+      return <Ionicons name="chatbox-ellipses" size={18} color="#E85D26" />;
     case "BOOKING_CREATED":
     case "BOOKING_CONFIRMED":
       return <Ionicons name="calendar" size={18} color="#E85D26" />;

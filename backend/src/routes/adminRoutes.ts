@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AdminController } from '../controllers/adminController.js';
 import { AccountAdminController } from '../controllers/accountAdminController.js';
+import { SupportController } from '../controllers/supportController.js';
 import {BookingController} from '../controllers/bookingController.js';
 import { authenticateSupabaseUser, authorizeRoles } from '../middleware/auth.js';
 
@@ -31,5 +32,9 @@ router.patch('/hub-verifications/:id', AdminController.reviewHubVerification);
 router.get('/reports', AdminController.getReports);
 router.get('/reports/:id', AdminController.getReportById);
 router.patch('/reports/:id', AdminController.reviewReport);
+
+// Support inbox
+router.get('/support', SupportController.inbox);
+router.patch('/support/:id', SupportController.answer);
 
 export default router;

@@ -440,7 +440,9 @@ export type NotificationType =
   | 'VENUE_APPROVED'
   | 'VENUE_REJECTED'
   | 'VENUE_CHANGES_NEEDED'
-  | 'CAPTAIN_ACCESS';
+  | 'CAPTAIN_ACCESS'
+  | 'SUPPORT_QUERY'
+  | 'SUPPORT_REPLY';
 
 export class JoinRequestError extends Error {
   constructor(
@@ -477,6 +479,7 @@ export interface NotificationOutput {
   roomId?: string | null;
   bookingId?: string | null;
   venueId?: string | null;
+  supportQueryId?: string | null;
   /** How many chat messages this one notification stands for. */
   messageCount?: number;
   isRead: boolean;
@@ -2452,6 +2455,7 @@ export const SupabaseRepo = {
             roomId: d.room_id,
             bookingId: d.booking_id,
             venueId: d.venue_id,
+            supportQueryId: d.support_query_id,
             messageCount: d.message_count,
             isRead: d.is_read,
             createdAt: d.created_at,

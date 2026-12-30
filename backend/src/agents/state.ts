@@ -1,6 +1,8 @@
 import { Annotation } from '@langchain/langgraph';
 import { Role, Sport, SkillLevel } from '../models/supabaseRepo.js';
 import { AgentIntent, AgentToolResult, CaptainActionSummary } from './types.js';
+import type { AssistantKind, PreviousTurn } from '../services/assistantHistory.js';
+import type { SlotRequest } from './understand/slotRequest.js';
 import { RetrievedKnowledge, SourceMetadata } from '../rag/types.js';
 
 export const AgentStateAnnotation = Annotation.Root({
@@ -10,6 +12,28 @@ export const AgentStateAnnotation = Annotation.Root({
     default: () => undefined,
   }),
   message: Annotation<string>(),
+  roles: Annotation<Role[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+  /** Which screen asked. The coach's open sport tab is used when no sport is named. */
+  assistant: Annotation<AssistantKind>({
+    reducer: (_, next) => next,
+    default: () => 'concierge',
+  }),
+  defaultSport: Annotation<Sport | undefined>({
+    reducer: (_, next) => next,
+    default: () => undefined,
+  }),
+  /** Earlier turns of this person's own conversation, oldest first. */
+  previous: Annotation<PreviousTurn[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+  request: Annotation<SlotRequest>({
+    reducer: (_, next) => next,
+    default: () => ({}),
+  }),
   intent: Annotation<AgentIntent>({
     reducer: (_, next) => next,
     default: () => 'GENERAL',

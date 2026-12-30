@@ -11,6 +11,8 @@ export interface CoachProviderInput {
   sport: CoachSport;
   message: string;
   conversation?: ConversationMessage[];
+  /** The player's saved level for this sport, when they have set one. */
+  skillLevel?: 'beginner' | 'intermediate' | 'advanced';
 }
 
 export interface CoachProviderResponse {

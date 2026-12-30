@@ -11,6 +11,14 @@ export function validateThread(assistant: unknown, topic: unknown): asserts assi
   if (!((assistant === 'coach' && ['cricket', 'football', 'badminton', 'padel'].includes(String(topic))) ||
       (assistant === 'concierge' && topic === 'main'))) throw new HistoryError('Invalid assistant conversation.', 400);
 }
+/** One earlier turn of a conversation, from the database. */
+export interface PreviousTurn {
+  question: string;
+  answer: string;
+  toolResult: any;
+  action: unknown;
+  at: string;
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const pending = new Map<string, { message: string; result: Promise<any> }>();
 
@@ -52,6 +60,18 @@ function savedMessage(row: any) {
     text: row.message, details, createdAt: row.created_at };
 }
 
+/** The last answered turns, oldest first. */
+async function answeredTurns(userId: string, conversationId: string, currentId: string): Promise<PreviousTurn[]> {
+  const result = await supabaseAdmin.from('assistant_messages').select('client_message_id,role,message,details,created_at')
+    .eq('user_id', userId).eq('conversation_id', conversationId).neq('client_message_id', currentId).order('id', {ascending: false}).limit(12);
+  if (result.error) databaseError(result.error);
+  const rows = result.data || [];
+  return rows.filter(row => row.role === 'assistant' && !row.details?.error).reverse().flatMap(row => {
+    const question = rows.find(other => other.role === 'user' && other.client_message_id === row.client_message_id);
+    return question ? [{ question: question.message, answer: row.message, toolResult: row.details?.toolResult ?? null, action: row.details?.action ?? null, at: row.created_at }] : [];
+  });
+}
+
 export async function getAssistantHistory(userId: string, assistant: AssistantKind, topic: string, before?: string) {
   const conversationId = await conversation(userId, assistant, topic);
   if (before && !/^\d{1,18}$/.test(before)) throw new HistoryError('Invalid history cursor.', 400);
@@ -77,9 +97,9 @@ interface TurnInput {
 }
 
 /** Persist on the server even when the client leaves the screen during generation. */
-export async function runAssistantTurn(input: TurnInput, generate: () => Promise<Record<string, any>>): Promise<any> {
+export async function runAssistantTurn(input: TurnInput, generate: (previous: PreviousTurn[]) => Promise<Record<string, any>>): Promise<any> {
   // Existing isolated AI tests intentionally use synthetic users with no database.
-  if (isTest() && input.clientMessageId === undefined) return generate();
+  if (isTest() && input.clientMessageId === undefined) return generate([]);
   const clientId = input.clientMessageId ?? randomUUID();
   if (typeof clientId !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(clientId)) throw new HistoryError('Invalid message retry ID.', 400);
   if (input.conversationId !== undefined && typeof input.conversationId !== 'string') throw new HistoryError('Invalid conversation ID.', 400);
@@ -101,10 +121,8 @@ export async function runAssistantTurn(input: TurnInput, generate: () => Promise
     const userResult = await supabaseAdmin.from('assistant_messages').upsert({conversation_id: id, user_id: input.userId, client_message_id: clientId, role: 'user', message: input.message}, {onConflict: 'conversation_id,client_message_id,role', ignoreDuplicates: true});
     if (userResult.error) databaseError(userResult.error);
     try {
-      const response = await generate();
-      const details = input.assistant === 'concierge'
-        ? { intent: response.intent, toolResult: response.data || response.toolResult, action: response.action || null, sources: response.sources || null, response }
-        : { response };
+      const response = await generate(await answeredTurns(input.userId, id, clientId));
+      const details = { intent: response.intent, toolResult: response.data || response.toolResult || null, action: response.action || null, sources: response.sources || null, response };
       const written = await supabaseAdmin.from('assistant_messages').upsert({conversation_id: id, user_id: input.userId, client_message_id: clientId, role: 'assistant', message: response.message, details}, {onConflict: 'conversation_id,client_message_id,role'}).select().single();
       if (written.error) databaseError(written.error);
       const user = await supabaseAdmin.from('assistant_messages').select('*').eq('conversation_id', id).eq('user_id', input.userId).eq('client_message_id', clientId).eq('role', 'user').single();

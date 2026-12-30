@@ -1,6 +1,28 @@
 import { AgentState, AgentUpdate } from '../state.js';
 import { getAIProvider } from '../../ai/providerFactory.js';
-import { CoachSport } from '../../ai/types.js';
+import { CoachSport, type ConversationMessage } from '../../ai/types.js';
+import { SupabaseRepo, type SkillLevel } from '../../models/supabaseRepo.js';
+import type { PreviousTurn } from '../../services/assistantHistory.js';
+
+/** Earlier coaching turns only. Answers about bookings, matches or requests never go to the AI. */
+function coachingTurns(previous: PreviousTurn[]): ConversationMessage[] {
+  return previous
+    .filter(({ toolResult, action }) => !action && (!toolResult || toolResult.tool === 'coachingProvider'))
+    .slice(-4)
+    .flatMap(({ question, answer }): ConversationMessage[] => [
+      { role: 'user', content: question.slice(0, 1500) },
+      { role: 'assistant', content: answer.slice(0, 1500) },
+    ]);
+}
+
+async function savedLevel(userId: string, sport: CoachSport): Promise<SkillLevel | undefined> {
+  try {
+    return (await SupabaseRepo.getPlayerProfile(userId))?.sport_skills?.[sport];
+  } catch {
+    // Tips still work without the level.
+    return undefined;
+  }
+}
 
 export async function coachingNode(state: AgentState): Promise<AgentUpdate> {
   const { userId, message, sport, skillLevel } = state;
@@ -11,9 +33,13 @@ export async function coachingNode(state: AgentState): Promise<AgentUpdate> {
 
   try {
     const provider = getAIProvider();
+    const conversation = coachingTurns(state.previous);
+    const level = skillLevel ?? (await savedLevel(userId, resolvedSport));
     const coachResponse = await provider.generateCoachResponse({
       sport: resolvedSport,
       message,
+      ...(conversation.length ? { conversation } : {}),
+      ...(level ? { skillLevel: level } : {}),
     });
 
     return {
@@ -29,6 +55,8 @@ export async function coachingNode(state: AgentState): Promise<AgentUpdate> {
       },
     };
   } catch (error: any) {
+    // The coach screen shows the problem with a Retry button.
+    if (state.assistant === 'coach') throw error;
     // Deterministic fallback drill if coach provider throws
     const fallbackDrills: Record<CoachSport, string> = {
       cricket: 'Focus on balance during your stance. Keep your eyes level and practice 20 stationary ball front foot drives.',

@@ -15,6 +15,7 @@ export interface CoachMessage {
     proTip: string;
   };
   disclaimer?: string;
+  details?: SavedAssistantMessage['details'];
 }
 
 export interface ConciergeMessage {

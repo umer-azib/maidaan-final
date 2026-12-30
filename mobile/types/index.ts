@@ -254,10 +254,13 @@ export interface CoachConversationMessage {
 export interface CoachResponse {
   message: string;
   sport: CoachSport;
-  provider: 'gemini' | 'groq' | 'mock';
+  /** 'maidaan' marks an answer from the database, without AI. */
+  provider: 'gemini' | 'groq' | 'mock' | 'maidaan';
   usedBackup?: boolean;
   isFallback?: boolean;
   requestId?: string;
+  intent?: import('../services/agentService').AgentIntent;
+  toolResult?: Record<string, unknown> | null;
 }
 
 

@@ -99,6 +99,21 @@ All test files pass.
 - [ ] The same check signed in as player1, captain1, owner1 and admin1, and the Android back button on a phone
 - The website and the backend must be deployed together: the new Cancel request button needs the new backend
 
+## Smarter AI Coach and support (2026-12-30, migration 20261230000011 applied)
+346 backend and 71 app tests: all pass (45 files). The migration only adds; seeded counts were the same before and after.
+- [x] AI Coach and Your Assistant use the same tools. New read-only ones: own bookings, own matches/requests/invites, free slots. A venue owner sees only bookings at their own venues
+- [x] Who is asking comes only from the login. Booking, match and slot answers are written from the database without AI, so no private data or prices go through it
+- [x] Pakistan dates, times, areas, hours and budgets are understood (`backend/src/agents/understand/slotRequest.ts`). One short question when the sport or day is missing. The nearest time, area, price or day when nothing fits
+- [x] Book opens the venue's slot picker with the hours chosen. The AI never books or cancels
+- [x] Tips: 2 or 3, for the player's saved level. Fixed: "improve" was read as "pro", so every such question counted as advanced
+- [x] Help has Contact support and My queries (`/support`). Admin has a Support Inbox (`/admin/support`). Limits: 3 an hour, 10 a day, no repeats while a query is open
+- [x] Screenshots are in the private bucket `support-screenshots`, opened with ten-minute links
+- [x] Live check signed in as player1, captain1, owner1 and admin1: 33 of 33. Its query, chat turns and screenshot were removed
+- [x] Browser check at 320, 360, 412 and 1280 px, with a fake API
+- [ ] Choosing a screenshot, and talking to the voice coach, on a real phone
+- The website and the backend must be deployed together
+- Models: `gemini-3.5-flash-lite` with `openai/gpt-oss-20b` on Groq as backup
+
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
 - [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)
