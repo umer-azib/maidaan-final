@@ -79,6 +79,22 @@
 .lp-faq details[open] summary::after { content: "–"; }
 .lp-faq p { color: var(--soft); padding: 0 40px 20px 0; }
 
+.lp-policy { padding-top: 48px; padding-bottom: 72px; }
+.lp-policy > *, .lp-policy section > * { max-width: 760px; }
+.lp-policy > p { margin-top: 14px; }
+.lp-policy h1 { margin-top: 10px; }
+.lp-policy h2 { font-size: 28px; }
+.lp-policy section { margin-top: 44px; }
+.lp-policy section p, .lp-policy li { color: var(--soft); margin-top: 14px; }
+.lp-policy ul { margin-top: 4px; }
+.lp-policy li { padding-left: 16px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+.lp-policy strong { color: var(--text); }
+.lp-policy p a { color: var(--orange-text); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.lp-policy nav { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 24px; padding: 8px 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.lp-policy nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 15px; font-weight: 600; }
+.lp-policy nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 5px; }
+.lp-policy .lp-button { margin-top: 24px; max-width: 100%; }
+
 .lp-footer { padding: 40px 0 48px; border-top: 1px solid var(--border); background: var(--surface); }
 .lp-footer nav { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 12px 0; }
 .lp-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 15px; }

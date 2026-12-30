@@ -33,6 +33,24 @@ test('the website says what is true: Lahore, pay at the venue, demo listings', (
   assert.match(read('components/ui/WelcomeScene.web.tsx'), /Based on the original project by Zaeem Afzal/);
 });
 
+test('the Privacy Policy is public, linked and covers what the app does', () => {
+  const { showsFooter } = load('utils/footer.ts');
+  assert.equal(showsFooter(['privacy'], true), false, 'a signed-out visitor must not be sent to login');
+  assert.match(read('app/privacy.tsx'), /components\/ui\/PrivacyScene"/);
+  assert.match(read('components/ui/WelcomeScene.web.tsx'), /<PageLink to="\/privacy">Privacy Policy</);
+  assert.match(read('app/(auth)/create-account.tsx'), /<\/Pressable>[\s\S]*<Link\s+href="\/privacy"\s+target="_blank"(?![^>]*asChild)/);
+  const policy = load('components/landing/policy.ts');
+  assert.equal(policy.POLICY_EMAIL, 'cobybrand001@gmail.com');
+  assert.match(policy.POLICY_INTRO, /student project that covers Lahore/);
+  const text = JSON.stringify(policy.POLICY);
+  for (const word of ['Account details', 'Phone number', 'Area', 'Photos', 'matches', 'Bookings', 'Chats', 'Support queries', 'Google sign-in', 'profile picture',
+    'Gemini', 'Groq', 'Supabase', 'Render', 'Vercel', 'OpenStreetMap', 'Open-Meteo', 'wttr.in', 'Who can see what', 'How long we keep it', 'How to ask for deletion'])
+    assert.ok(text.includes(word), word);
+  // The Android page and the website show the same words.
+  for (const file of ['PrivacyScene.tsx', 'PrivacyScene.web.tsx']) assert.match(read(`components/ui/${file}`), /landing\/policy"/);
+  assert.doesNotMatch(read('components/ui/PrivacyScene.tsx'), /WebLinks|landing\.css/);
+});
+
 test('every picture exists and stays small', () => {
   for (const name of [...content.SCREENS.map((s) => `${s.file}.webp`), 'calendar.webp', 'hero.webp', 'share.jpg']) {
     const file = new URL(`../mobile/public/site/${name}`, import.meta.url);

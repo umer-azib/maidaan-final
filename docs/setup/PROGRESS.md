@@ -137,3 +137,8 @@ All test files pass.
 - [x] 5. Test accounts, venues and matches (migration 20261230000004: several venues per owner). Commands in `backend`: `npm run testdata:seed` (top-up only), `npm run testdata:add-account`. All 9 logins checked in a browser
 - [x] 6. Screen fixes (checked at 360 and 390 px wide)
 - [x] 7. Full test (2026-12-30): 44 of 44 test files pass; all roles checked in a real browser at phone size; privacy checks 23 of 23. Not tested: payments, a real sign-up email, completing a live match on screen, voice, phones
+
+## Privacy Policy (2026-12-30)
+- [x] Public page at `/privacy`, linked in the website footer and on the sign-up page. The Android app shows the same words. Words: `mobile/components/landing/policy.ts`
+- [ ] Update the policy and its date whenever the app collects, sends or shows something new
+- [ ] Deletion requests are done by hand: bookings first (they block deleting an account), then the pictures in storage, then the account in Supabase

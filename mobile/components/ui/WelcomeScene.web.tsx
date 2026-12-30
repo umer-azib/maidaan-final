@@ -1,53 +1,16 @@
 // The website's front page. Phones use WelcomeScene.tsx, so nothing here is part of the Android app.
 import React, { useEffect, useRef, useState } from "react";
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
 import { useAppearanceStore } from "../../store/useAppearanceStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { androidAppUrl } from "../../utils/androidApp";
 import { AppearanceButton } from "../theme/AppearanceControls";
 import { FEATURES, MENU, PROBLEMS, QUESTIONS, SCREENS, STEPS, VENUE_POINTS } from "../landing/content";
+import { Brand, PageLink, SectionLink } from "../landing/WebLinks";
 import "../landing/landing.css";
 
 const APK_URL = androidAppUrl(process.env.EXPO_PUBLIC_ANDROID_APK_URL);
 const PROJECT_URL = "https://github.com/zaeemafzal-hub/Maidaan-Ai-sports-Coach-and-Matchmaking";
-
-/** A real link that opens the page without loading the site again. */
-function PageLink({ to, ...props }: { to: "/login" | "/create-account" | "/support" } & React.ComponentProps<"a">) {
-  return (
-    <a
-      {...props}
-      href={to}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-        event.preventDefault();
-        router.push(to);
-      }}
-    />
-  );
-}
-
-/** Moves to a section, and moves the keyboard there too. The address stays the same, so Back still works. */
-function SectionLink({ id, onGo, ...props }: { id: string; onGo?: () => void } & React.ComponentProps<"a">) {
-  return (
-    <a
-      {...props}
-      href={`#${id}`}
-      onClick={(event) => {
-        event.preventDefault();
-        onGo?.();
-        const section = document.getElementById(id);
-        section?.focus({ preventScroll: true });
-        section?.scrollIntoView();
-      }}
-    />
-  );
-}
-
-const Brand = () => (
-  <span className="lp-brand">
-    Ma<span className="lp-orange">i</span>daan
-  </span>
-);
 
 function Header() {
   const [open, setOpen] = useState(false);
@@ -261,6 +224,7 @@ export default function WelcomeScene() {
             <PageLink to="/login">Log in</PageLink>
             <PageLink to="/create-account">Get started</PageLink>
             <PageLink to="/support">Contact support</PageLink>
+            <PageLink to="/privacy">Privacy Policy</PageLink>
           </nav>
           <p>To contact support, log in and open Help from the menu.</p>
           <p><a href={PROJECT_URL} target="_blank" rel="noreferrer">Based on the original project by Zaeem Afzal</a></p>

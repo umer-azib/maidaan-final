@@ -9,7 +9,7 @@ import {
   Image,
 } from "../../components/theme/Primitives";
 
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import { Ionicons } from "../../components/theme/Icons";
 import { completeSignIn } from "../../services/completeSignIn";
 import { authService } from "../../services/authService";
@@ -325,6 +325,18 @@ export default function CreateAccountScreen() {
                 {errors.terms}
               </Text>
             )}
+
+            {/* Outside the checkbox, so opening it never ticks the box. On the website a new tab keeps the typed details. */}
+            <Link
+              href="/privacy"
+              target="_blank"
+              rel="noopener"
+              style={{ alignSelf: "flex-start", marginLeft: 32, lineHeight: 44 }}
+            >
+              <Text className="text-brand-primary text-xs font-semibold underline">
+                Read our Privacy Policy
+              </Text>
+            </Link>
 
             {/* Submit Button */}
             <View className="mt-6">
