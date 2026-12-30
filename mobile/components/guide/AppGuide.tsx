@@ -18,9 +18,9 @@ const COMMON_CHAPTERS = [
   {
     title: "Set up your account",
     steps: [
-      "Create an account with a strong password and verify your email using the link in your inbox. Google sign-in is also available.",
+      "Create an account with a strong password and verify your email using the link in your inbox.",
       "Complete your name, phone number, home address, sports and skill level. Add a profile photo if you like.",
-      "Use Profile to update your details and switch between the roles your account has been granted.",
+      "Use Profile to update your details, become a captain or register a sports venue. You keep one account and switch between its roles.",
     ],
   },
   {
@@ -32,35 +32,51 @@ const COMMON_CHAPTERS = [
     ],
   },
   {
+    title: "Invites, fees and leaving",
+    steps: [
+      "A captain who turned you down can still invite you later. Open the invite within 30 minutes, then choose Join or Decline within 90 seconds. An invite does not hold a spot.",
+      "A match can have a fee per player. Settle it with the captain; the app does not collect it.",
+      "You can cancel a request while it waits, or leave a match before it starts.",
+    ],
+  },
+  {
     title: "Explore venues and slots",
     steps: [
       "Open Venues, select Lahore and search by venue name, address or area. Switch between the list and map.",
-      "Open a venue to view its photos, facilities, playing spaces, prices and available time slots.",
-      "Choose the correct date, court or pitch before continuing. Venue slots are separate from requests to join a captain’s match.",
+      "Open a venue to view its photos, courts, hourly prices and free slots. An admin approves every venue and court before players can see it.",
+      "Listings marked as demo are examples. Their prices and times are for demonstration.",
     ],
   },
   {
     title: "Bookings and cancellation",
     steps: [
-      "Where booking is enabled, select a slot and review the full price, required advance, balance and cancellation policy.",
-      "A reservation requires a successful upfront payment. Depending on the owner’s policy, pay the full price or an advance and settle the remainder at the venue.",
-      "Check your booking status and the owner’s cancellation deadline. Refunds depend on the disclosed policy and cancellation time. If checkout is unavailable, contact the venue; do not assume the slot is reserved.",
+      "Choose a date up to 60 days ahead. Slots start on the hour and last one hour. Tap one or more in a row on the same court to see the total.",
+      "Tap Just book, or Create a match to book the slot and find players for it. Your booking is confirmed at once. Nothing is paid online: you pay at the venue.",
+      "See your bookings under My Bookings in the menu. You can cancel for free until the slot starts. If the slot has a match, cancelling the booking also cancels the match. If the venue cancels, you get a notification with the reason.",
     ],
   },
   {
     title: "Chat and notifications",
     steps: [
       "Chat shows your direct and match-group conversations. Use the correct match group to coordinate with your squad.",
-      "Notifications show updates such as join-request decisions. Open the related match or request to check its current status.",
+      "Notifications show updates such as join-request decisions, invites, bookings and support replies. Tap one to open it.",
       "Keep conversations respectful. Report inappropriate conduct through the reporting controls where available.",
     ],
   },
   {
     title: "Your AI tools",
     steps: [
-      "Use AI Coach for sport-specific techniques, tactics and drills. Choose your sport before asking a training question. Voice features depend on your device and microphone permission.",
+      "Use AI Coach for short tips on technique, tactics and drills at your skill level. Choose your sport first, then type or talk. Voice depends on your device and microphone permission.",
       "Ask AI Coach or Your Assistant for your bookings, your matches or a free court, for example: padel tomorrow evening under Rs. 3,000. Book opens the slot picker. The AI never books or cancels for you.",
-      "Review all results. An assistant draft never creates a match or changes a join request until you explicitly confirm it. AI coaching is not medical advice.",
+      "Your Assistant can prepare a new match or an answer to a join request for captains. Nothing changes until you confirm it. AI answers can be wrong, and coaching is not medical advice.",
+    ],
+  },
+  {
+    title: "Help and support",
+    steps: [
+      "Open Help from the menu on Discover, then tap Contact support. Choose what it is about, write your message and add a screenshot if it helps.",
+      "Follow your query under My queries. You get a notification when an admin replies.",
+      "Never send passwords or card numbers. You can send up to 3 queries an hour and 10 a day.",
     ],
   },
 ];
@@ -68,24 +84,25 @@ const ROLE_CHAPTERS = {
   TEAM_CAPTAIN: {
     title: "Captain workspace",
     steps: [
-      "Create your team, then schedule a match with its sport, venue, time, capacity and contribution.",
-      "Review incoming join requests. Accept only the players you want to confirm; the app checks remaining capacity.",
-      "Use your dashboard to manage open spots and open squad chat. Your Assistant can prepare supported actions for your confirmation.",
+      "Create your team, then create a match with its sport, venue, time, number of players and fee. Choosing a free slot also books the court; you pay at the venue.",
+      "Accept or decline each join request. Accepting a player you turned down before sends a timed invite instead, and they join only if they accept it.",
+      "Use Captain Desk to manage open spots and open the squad chat. When you cancel a match, you choose whether to keep or release its booked slot.",
     ],
   },
   HUB_OWNER: {
-    title: "Hub owner workspace",
+    title: "Venue owner workspace",
     steps: [
-      "Complete your hub’s name, address, contact details, map location and venue photos.",
-      "Add each court or pitch as a playing space, with the correct sport and facilities. Then publish its available slots and prices.",
-      "For bookable slots, set upfront payment and cancellation rules clearly. Keep your listing and availability current, and check reservations before changing inventory.",
+      "Set up your venue in four steps: Details, Courts, Opening hours, then Review and submit. Every step is saved, and the last one lists anything missing.",
+      "Give each court its sport, photos and price per hour. One-hour slots are made from your opening hours, and you can close single dates.",
+      "An admin approves the venue and each court, or tells you what to fix. A new court, or a changed sport, hides only that court until it is approved. A changed name, area, address or pin hides the whole venue. Prices and hours need no approval.",
+      "Bookings are confirmed at once and players pay you at the venue. See them in Venue Bookings. If you must cancel one, give the player a reason.",
     ],
   },
   ADMIN: {
     title: "Admin control center",
     steps: [
-      "Use the admin dashboard to review hub verification, reports and account status. Check supporting details before taking action.",
-      "Suspend rule-breaking accounts or listings when necessary. Suspensions preserve history and allow reinstatement.",
+      "In Venue Approvals, check the details, pin, photos, prices and hours, then decide on the venue and on each court. Give a reason when something must change.",
+      "Answer queries in the Support Inbox and check Reports. Suspend rule-breaking accounts or listings when necessary. Suspensions preserve history and allow reinstatement.",
       "Super-user access is restricted. Grant it only to trusted people; role selection and public signup never grant administrator permissions.",
     ],
   },

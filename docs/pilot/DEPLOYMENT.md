@@ -12,7 +12,7 @@ Apply incremental migrations in order through `20261018000001_f0_stabilization.s
 
 Production CORS matches exact configured web origins (comma-separated, no trailing slash). Native clients without an Origin header are supported, but every private REST/socket action still authenticates the token. Socket.IO checks origins for both polling and WebSocket handshakes. Add actual preview origins explicitly; do not use `*` in production.
 
-Set `PAYMENT_MODE=disabled` for the first pilot. Existing reservation/payment code remains. Sandbox is the only other scope; fixed sandbox provider hosts prevent live-money activation. With disabled checkout users may contact a venue; that does not create a confirmed paid booking. A temporary Cloudflare URL is not permanent deployment.
+Set `PAYMENT_MODE=disabled` for the first pilot. Players book hourly slots in the app and pay at the venue, which does not use this setting. The older online payment code remains but the app no longer opens it. Sandbox is the only other scope; fixed sandbox provider hosts prevent live-money activation. A temporary Cloudflare URL is not permanent deployment.
 
 ## Web and Android
 

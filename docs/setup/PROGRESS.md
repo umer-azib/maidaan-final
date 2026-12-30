@@ -123,6 +123,12 @@ All test files pass.
 - [ ] Set `EXPO_PUBLIC_ANDROID_APK_URL` in Vercel and redeploy when the APK link exists. Until then the Android section is hidden
 - [ ] Change the website's words when real venues replace the demo listings, or when online payment starts
 
+## Help texts (2026-12-30, text only)
+- [x] In-app guide, AI help documents (`backend/src/rag/knowledge`) and the owner onboarding notes match the app: hourly slots, pay at the venue, venue and court approval, re-invites, AI Coach and support
+- [x] `scripts/help-text.test.mjs` fails if a help text mentions online checkout, an advance or a refund policy again
+- The old online payment page (`/bookings/new`) and the payment part of old bookings keep their words, because they describe that code. No button opens the page
+- The backend must be redeployed for the AI to use the new help documents
+
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
 - [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)

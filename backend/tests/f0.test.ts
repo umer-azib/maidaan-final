@@ -150,7 +150,7 @@ test("RAG current-product retrieval benchmark", () => {
     ["five primary tabs Discover Venues", "faq.md"],
     ["player-first signup Captain activeMode", "roles.md"],
     [
-      "venue reservations cancellation deadline advance refund",
+      "How can a player cancel a venue booking and who pays?",
       "hub-verification.md",
     ],
     ["joining match pending acceptance confirmation", "join-requests.md"],
@@ -158,7 +158,7 @@ test("RAG current-product retrieval benchmark", () => {
     ["VICE_CAPTAIN roster label", "captain-rules.md"],
     ["Does Maidaan send device push notifications for chat?", "safety.md"],
     [
-      "Are venue reservations checkout sandbox testing only or disabled?",
+      "Which venue changes need admin approval again?",
       "hub-verification.md",
     ],
     [
@@ -166,6 +166,10 @@ test("RAG current-product retrieval benchmark", () => {
       "join-requests.md",
     ],
     ["How can a captain manage team roster members?", "captain-rules.md"],
+    ["How do I pay for a court?", "faq.md"],
+    ["Do I need to pay online or in advance?", "faq.md"],
+    ["How do I contact support?", "faq.md"],
+    ["How long does a re-invite last?", "join-requests.md"],
   ];
   assert.equal(rag.getLoadedSources().length, 9);
   for (const [query, source] of cases)
