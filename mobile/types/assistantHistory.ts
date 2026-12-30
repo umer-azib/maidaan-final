@@ -1,22 +1,4 @@
-import type { CoachSport } from './index';
 import type { AgentIntent, CaptainActionSummary, SourceMetadata } from '../services/agentService';
-
-export interface CoachMessage {
-  id: string;
-  sender: 'COACH' | 'PLAYER';
-  sport: CoachSport;
-  text: string;
-  timestamp: string;
-  drillPlan?: {
-    title: string;
-    objective: string;
-    cues: string[];
-    routine: { sets: string; reps: string; duration: string; setup: string };
-    proTip: string;
-  };
-  disclaimer?: string;
-  details?: SavedAssistantMessage['details'];
-}
 
 export interface ConciergeMessage {
   id: string;

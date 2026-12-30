@@ -13,11 +13,7 @@
       "web"
     ],
     "ios": {
-      "supportsTablet": false,
-      "infoPlist": {
-        "NSSpeechRecognitionUsageDescription": "Allow Maidaan to recognize your speech for tactical coaching.",
-        "NSMicrophoneUsageDescription": "Allow Maidaan to access your microphone for AI sports coaching voice queries."
-      }
+      "supportsTablet": false
     },
     "android": {
       "versionCode": 3,
@@ -27,10 +23,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
       "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
@@ -43,13 +37,6 @@
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Allow Maidaan to access your microphone for AI sports coaching voice queries.",
-          "speechRecognitionPermission": "Allow Maidaan to recognize your speech for tactical coaching."
-        }
-      ],
       "expo-web-browser"
     ],
     "extra": {

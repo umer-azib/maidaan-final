@@ -6,17 +6,21 @@ import type { AssistantInlinePart } from "../../utils/assistantMarkdown";
 interface AssistantMarkdownTextProps {
   text: string;
   color?: string;
+  /** Larger text for a full-width chat. */
+  fontSize?: number;
 }
 
 function InlineParts({
   parts,
   color,
+  fontSize,
 }: {
   parts: AssistantInlinePart[];
   color: string;
+  fontSize?: number;
 }) {
   return (
-    <Text style={{ color }} className="text-sm leading-6">
+    <Text style={{ color, ...(fontSize ? { fontSize } : {}) }} className="text-sm leading-6">
       {parts.map((part, index) => (
         <Text
           key={`${index}-${part.text}`}
@@ -37,6 +41,7 @@ function InlineParts({
 export function AssistantMarkdownText({
   text,
   color = "#FFFFFF",
+  fontSize,
 }: AssistantMarkdownTextProps) {
   const blocks = parseAssistantMarkdown(text);
 
@@ -53,12 +58,12 @@ export function AssistantMarkdownText({
         }
 
         if (block.type === "heading") {
-          const fontSize = block.level <= 2 ? 17 : block.level === 3 ? 15 : 14;
+          const headingSize = (block.level <= 2 ? 17 : block.level === 3 ? 15 : 14) + (fontSize ? fontSize - 14 : 0);
           return (
             <Text
               key={`heading-${index}`}
               accessibilityRole="header"
-              style={{ color, fontSize, fontWeight: "700" }}
+              style={{ color, fontSize: headingSize, fontWeight: "700" }}
               className="leading-6"
             >
               {block.parts.map((part, partIndex) => (
@@ -80,11 +85,11 @@ export function AssistantMarkdownText({
         if (block.type === "list-item") {
           return (
             <View key={`list-${index}`} className="flex-row items-start">
-              <Text style={{ color }} className="mr-2 text-sm leading-6">
+              <Text style={{ color, ...(fontSize ? { fontSize } : {}) }} className="mr-2 text-sm leading-6">
                 {block.marker}
               </Text>
               <View className="flex-1">
-                <InlineParts parts={block.parts} color={color} />
+                <InlineParts parts={block.parts} color={color} fontSize={fontSize} />
               </View>
             </View>
           );
@@ -95,6 +100,7 @@ export function AssistantMarkdownText({
             key={`paragraph-${index}`}
             parts={block.parts}
             color={color}
+            fontSize={fontSize}
           />
         );
       })}

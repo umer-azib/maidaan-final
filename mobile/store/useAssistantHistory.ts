@@ -11,18 +11,20 @@ import type { AssistantKind, AssistantHistoryPage, SavedAssistantMessage } from 
 interface TurnEnvelope {
   history: {conversationId: string; userMessage: SavedAssistantMessage; assistantMessage: SavedAssistantMessage};
 }
+// AI Coach shows its own typing dots, so the full-screen loader must not cover the chat.
+const quiet = (assistant: AssistantKind) => (assistant === 'coach' ? {_loadingRoute: 'background'} : {});
 export const assistantHistory = createAssistantHistoryStore({
   storage: AsyncStorage,
   currentAccount: () => useAuthStore.getState().currentUser?.id || null,
   async load(userId, assistant, topic, before) {
     const path = `/api/assistant-history/${assistant}?topic=${encodeURIComponent(topic)}${before ? '&before=' + encodeURIComponent(before) : ''}`;
-    const result = await api.request<AssistantHistoryPage>(path, {expectedUserId: userId});
+    const result = await api.request<AssistantHistoryPage>(path, {expectedUserId: userId, ...quiet(assistant)});
     if (result.status !== 200 || !result.data) throw new Error(result.error || 'Unable to restore conversation history.');
     return result.data;
   },
   async send(userId, assistant, topic, message, conversationId, clientMessageId, context) {
     const result = await api.request<TurnEnvelope>(assistant === 'coach' ? '/api/coach/chat' : '/api/agent/chat', {
-      method: 'POST', expectedUserId: userId,
+      method: 'POST', expectedUserId: userId, ...quiet(assistant),
       body: {message, conversationId, clientMessageId, ...(assistant === 'coach' ? {sport: topic, conversation: context} : {})},
     });
     if (result.status !== 200 || !result.data?.history) throw new Error(result.error || 'Unable to save the assistant reply. Please retry.');
@@ -30,7 +32,7 @@ export const assistantHistory = createAssistantHistoryStore({
   },
   async clear(userId, assistant, topic, conversationId) {
     const result = await api.request(`/api/assistant-history/${assistant}?topic=${encodeURIComponent(topic)}`, {
-      method: 'DELETE', expectedUserId: userId, body: {conversationId},
+      method: 'DELETE', expectedUserId: userId, body: {conversationId}, ...quiet(assistant),
     });
     if (result.status !== 200) throw new Error(result.error || 'Unable to clear this conversation.');
   },

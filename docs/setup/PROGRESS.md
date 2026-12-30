@@ -110,7 +110,7 @@ All test files pass.
 - [x] Screenshots are in the private bucket `support-screenshots`, opened with ten-minute links
 - [x] Live check signed in as player1, captain1, owner1 and admin1: 33 of 33. Its query, chat turns and screenshot were removed
 - [x] Browser check at 320, 360, 412 and 1280 px, with a fake API
-- [ ] Choosing a screenshot, and talking to the voice coach, on a real phone
+- [ ] Choosing a screenshot on a real phone
 - The website and the backend must be deployed together
 - Models: `gemini-3.5-flash-lite` with `openai/gpt-oss-20b` on Groq as backup
 
@@ -157,3 +157,10 @@ All test files pass.
 - [x] Saving a new or empty profile photo deletes the old file. Files another profile shows, and all files of the test accounts, are kept (`backend/src/services/profilePhotos.ts`)
 - [x] Public Terms page at `/terms`. Words: `mobile/components/landing/terms.ts`
 - The website and the backend must be deployed together
+
+## AI Coach as one chat, no voice (2026-12-30, app only)
+- [x] New screen `mobile/app/(tabs)/coach.tsx`, its data in `mobile/store/useCoachChat.ts`, the merging in `mobile/utils/coachChat.ts` (tests: `scripts/coach-chat.test.mjs`)
+- The server still keeps one history per sport. The app shows the four as one chat, and the chosen sport decides where the next question is saved. So the AI remembers earlier questions per sport
+- New chat only hides earlier messages on this device. Show earlier chats brings them back, and Delete chat history removes them from the server
+- [x] Voice screen, service, packages and permission removed. `RECORD_AUDIO` is blocked in `mobile/app.json`
+- [ ] On a real phone: the keyboard must not cover the message box

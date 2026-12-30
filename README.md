@@ -53,8 +53,7 @@ npx eas-cli@latest build --profile development --platform android
 npx expo start --dev-client
 ```
 
-Use `npx expo start --go` when continuing with Expo Go instead. Native voice
-recognition also needs the development build.
+Use `npx expo start --go` when continuing with Expo Go instead.
 
 `backend/.env` needs `SUPABASE_PUBLISHABLE_KEY` for the public signup endpoint,
 alongside the service key used only for trusted database operations. Public signup

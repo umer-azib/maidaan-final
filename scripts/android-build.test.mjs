@@ -13,8 +13,8 @@ test("the Android app uses its own package name and only the permissions it need
   assert.equal(app.name, "Maidaan");
   assert.equal(app.android.package, "com.umerazib.maidaan");
   assert.ok(Number.isInteger(app.android.versionCode));
-  assert.deepEqual(app.android.permissions, ["android.permission.RECORD_AUDIO"]);
-  for (const name of ["CAMERA", "SYSTEM_ALERT_WINDOW"])
+  assert.equal(app.android.permissions, undefined);
+  for (const name of ["RECORD_AUDIO", "CAMERA", "SYSTEM_ALERT_WINDOW"])
     assert.ok(app.android.blockedPermissions.includes("android.permission." + name));
   for (const file of [app.icon, app.android.adaptiveIcon.foregroundImage, app.android.adaptiveIcon.monochromeImage])
     assert.ok(fs.existsSync("mobile/" + file), file);

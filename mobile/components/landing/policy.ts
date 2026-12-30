@@ -56,7 +56,6 @@ const SECTIONS: PolicySection[] = [
       { label: "What may be sent", text: "The question you type. For coaching, also your sport, your skill level for it, and up to four of your recent coaching questions with their answers. For questions about the app, also parts of our help documents." },
       { label: "What we do not add", text: "Your name, email address, phone number, bookings, matches, or chats with other people. The app writes answers about your own bookings and matches itself, without the AI." },
       { label: "What we try to remove", text: "Email addresses, phone numbers, CNIC numbers and card numbers typed into a question. This can miss some, so please do not type private details." },
-      { label: "Voice", text: "Where voice input is available, your phone or browser turns speech into text and may use its own provider to do so. Maidaan receives the text, not a recording." },
     ],
     after: ["Google and Groq handle what they receive under their own terms."],
   },

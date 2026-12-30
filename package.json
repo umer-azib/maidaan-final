@@ -11,7 +11,6 @@
   "scripts": {
     "postinstall": "node scripts/patch-nativewind.mjs",
     "test:nativewind": "node --test scripts/nativewind-warning.test.mjs",
-    "test:speech": "node --test scripts/speech-recognition.test.mjs",
     "test:auth": "node --test scripts/auth-flow.test.mjs",
     "test:maps": "node --test scripts/maps-bridge.test.mjs",
     "test:cloud": "node --test scripts/cloud-deployment.test.mjs",

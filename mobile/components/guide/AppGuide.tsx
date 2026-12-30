@@ -66,7 +66,7 @@ const COMMON_CHAPTERS = [
   {
     title: "Your AI tools",
     steps: [
-      "Use AI Coach for short tips on technique, tactics and drills at your skill level. Choose your sport first, then type or talk. Voice depends on your device and microphone permission.",
+      "Use AI Coach for short tips on technique, tactics and drills at your skill level. Choose your sport in the message box, then type your question. New chat starts fresh, and Show earlier chats brings the old ones back.",
       "Ask AI Coach or Your Assistant for your bookings, your matches or a free court, for example: padel tomorrow evening under Rs. 3,000. Book opens the slot picker. The AI never books or cancels for you.",
       "Your Assistant can prepare a new match or an answer to a join request for captains. Nothing changes until you confirm it. AI answers can be wrong, and coaching is not medical advice.",
     ],
