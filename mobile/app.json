@@ -24,14 +24,17 @@
       "adaptiveIcon": {
         "backgroundColor": "#050706",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.anonymous.maidaan"
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "package": "com.umerazib.maidaan"
     },
     "web": {
       "bundler": "metro",
@@ -50,10 +53,7 @@
       "expo-web-browser"
     ],
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "3bddca7f-cf13-40a3-b1b1-83e6081d84fb"
-      }
+      "router": {}
     }
   }
 }

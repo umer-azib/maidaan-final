@@ -5,7 +5,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    branch: deploy/public-hosting
+    branch: main
     buildCommand: npm ci --include=dev && npm --prefix backend run build
     startCommand: npm --prefix backend start
     healthCheckPath: /api/health
@@ -34,6 +34,6 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
-      # Set this to the final website origin, e.g. https://your-app.vercel.app.
+      # Only for a website, e.g. https://your-app.vercel.app. Leave it empty while there is only the Android app.
       - key: ALLOWED_ORIGINS
         sync: false

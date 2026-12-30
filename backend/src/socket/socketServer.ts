@@ -1,4 +1,4 @@
-import { corsOrigin, isOriginAllowed } from '../config/cors.js';
+import { corsOrigin, isSocketOriginAllowed } from '../config/cors.js';
 import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
 import { verifyAuthToken } from '../middleware/auth.js';
@@ -49,7 +49,7 @@ export function initSocketServer(httpServer: HttpServer): Server {
   }
 
   io = new Server(httpServer, {
-    allowRequest: (request, callback) => callback(null, isOriginAllowed(request.headers.origin)),
+    allowRequest: (request, callback) => callback(null, isSocketOriginAllowed(request.headers.origin, request.headers.host)),
     cors: {
       origin: corsOrigin,
       methods: ['GET', 'POST'],

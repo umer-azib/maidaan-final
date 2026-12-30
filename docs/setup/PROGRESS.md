@@ -62,6 +62,13 @@ From the project root:
 - [x] 6. Natural court names and one small demo line (migration 20261230000008 applied; 14 seeded courts renamed, edited names are never touched)
 - [x] 7. Full test (2026-12-30): 51 of 51 test files pass. Live checks at phone and desktop size cover unread counts, all 17 notification types, calendar, owner changes, five people booking one slot together, linked matches, captain pop-up, search, privacy and all 9 logins. Copied to maidaan-private as a new commit, not pushed. Not tested: online payments, real phones, push for a closed app
 
+## Mobile app (2026-12-30)
+- [x] Expo Go for SDK 57 checked; Android bundle and backend answer on the PC Wi-Fi address. Steps: `docs/setup/ANDROID.md`
+- [x] APK settings: package `com.umerazib.maidaan`, own icon, unused permissions removed, previous Expo project id removed
+- [x] Live chat works from an installed app in production mode; the backup map no longer opens without a Google key
+- [ ] Owner tests on a real phone in Expo Go
+- [ ] Render, `eas init`, then the first APK. The splash image needs `expo-splash-screen` (not installed)
+
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
 - [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)

@@ -9,6 +9,18 @@ export function isOriginAllowed(origin: string | undefined): boolean {
     .filter(Boolean)
     .includes(origin);
 }
+/**
+ * Live connections. Android sends the server's own address as Origin, so that is allowed as well as the
+ * listed websites. A web page on another site cannot fake either header.
+ */
+export function isSocketOriginAllowed(origin: string | undefined, host: string | undefined): boolean {
+  if (isOriginAllowed(origin)) return true;
+  try {
+    return !!host && new URL(origin!).host === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
 /** Sites that may embed the public map page: the app itself in production, any local address in development. */
 export function mapFrameAncestors(): string {
   if (!isProduction()) return "*";
