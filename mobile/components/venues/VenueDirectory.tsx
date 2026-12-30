@@ -19,6 +19,7 @@ import { DemoNote } from "./DemoNote";
 import VenueMap from "../../components/locations/VenueMap";
 import { useCities } from "../../services/locationService";
 import { areasBox } from "../../utils/areas";
+import { useAreaStore } from "../../store/useAreaStore";
 import { ArtworkHero, ArtworkScrollView } from "../ui/Artwork";
 export default function VenueDirectory({
   embedded = false,
@@ -36,8 +37,11 @@ export default function VenueDirectory({
   initialSearch?: string;
 }) {
   const { cities } = useCities();
-  const [areas, setAreas] = useState<string[]>([]),
-    [view, setView] = useState(initialView);
+  // The area chosen on Discover also applies here. A search opened by a link starts without it.
+  const shared = useAreaStore();
+  const [ownAreas, setOwnAreas] = useState<string[]>([]);
+  const { areas, setAreas } = initialSearch ? { areas: ownAreas, setAreas: setOwnAreas } : shared;
+  const [view, setView] = useState(initialView);
   const [hubs, setHubs] = useState<Venue[]>([]),
     [search, setSearch] = useState(initialSearch),
     [term, setTerm] = useState(initialSearch.trim()),
@@ -87,6 +91,7 @@ export default function VenueDirectory({
   const box = useMemo(() => areasBox(city?.areas ?? [], areas), [city, areas]);
   useFocusEffect(
     useCallback(() => {
+      if (!shared.ready) return;
       let active = true;
       setLoading(true);
       setError(null);
@@ -108,7 +113,7 @@ export default function VenueDirectory({
       return () => {
         active = false;
       };
-    }, [selectedSport, term, reload, areas]),
+    }, [selectedSport, term, reload, areas, shared.ready]),
   );
   const content = (
     <>

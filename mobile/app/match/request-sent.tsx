@@ -57,7 +57,7 @@ const COPY: Record<JoinRequestStatus, { title: string; text: string; badge: stri
   REJECTED: { title: "Request not accepted", text: "The captain did not accept this request. You can ask again while there is space.", badge: "Not accepted" },
   INVITED: { title: "You're invited", text: "The captain invited you to join. Open the invite to answer.", badge: "Invited" },
   DECLINED: { title: "Invite declined", text: "You declined the captain's invite. You can still ask to join.", badge: "Declined" },
-  EXPIRED: { title: "Invite expired", text: "The time to answer ran out. You can ask to join again.", badge: "Expired" },
+  EXPIRED: { title: "Request ended", text: "It was cancelled or the time to answer ran out. You can ask to join again.", badge: "Ended" },
   LEFT: { title: "You left this match", text: "Your spot is open again. You can ask to join again.", badge: "Left" },
 };
 const SPAM_TEXT = "You have asked to join this match several times, so the captain may not see this request.";

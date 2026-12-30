@@ -3,7 +3,7 @@ import { SupabaseRepo } from '../models/supabaseRepo.js';
 import { MatchInvite, MatchLifecycleRepo } from '../models/matchLifecycleRepo.js';
 
 export type MatchEventType =
-  | 'REQUEST_SENT' | 'REQUEST_ACCEPTED' | 'REQUEST_REJECTED'
+  | 'REQUEST_SENT' | 'REQUEST_CANCELLED' | 'REQUEST_ACCEPTED' | 'REQUEST_REJECTED'
   | 'INVITE_SENT' | 'INVITE_OPENED' | 'INVITE_JOINED' | 'INVITE_DECLINED' | 'INVITE_EXPIRED'
   | 'PLAYER_LEFT' | 'MATCH_CANCELLED' | 'MATCH_COMPLETED';
 

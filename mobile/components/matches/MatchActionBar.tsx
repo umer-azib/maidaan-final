@@ -10,7 +10,7 @@ import { useInviteStore } from "../../store/useInviteStore";
 const LAST_REQUEST: Partial<Record<string, string>> = {
   REJECTED: "The captain did not accept your last request.",
   DECLINED: "You declined the captain's invite.",
-  EXPIRED: "Your last invite expired.",
+  EXPIRED: "Your last request or invite has ended.",
   LEFT: "You left this match.",
 };
 

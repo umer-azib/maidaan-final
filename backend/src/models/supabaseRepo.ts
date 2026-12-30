@@ -2032,6 +2032,34 @@ export const SupabaseRepo = {
     };
   },
 
+  /**
+   * The player takes back a request that has no answer yet. It ends as EXPIRED, like the requests of a cancelled
+   * match, and still counts as an attempt. The status check is part of the update, so an answer the captain gave
+   * a moment earlier always stands.
+   */
+  async cancelJoinRequest(requestId: string, playerId: string): Promise<{ matchId: string; captainId: string }> {
+    const refused = new JoinRequestError('REQUEST_ANSWERED', 'This request is no longer waiting for an answer.');
+    if (isInMemoryTestMode()) {
+      const request = memoryJoinRequests.get(requestId);
+      if (!request || request.player_id !== playerId || request.status !== 'PENDING') throw refused;
+      request.status = 'EXPIRED';
+      request.updated_at = new Date().toISOString();
+      return { matchId: request.match_id, captainId: memoryMatches.get(request.match_id)!.captain_id };
+    }
+    if (!isValidUuid(requestId)) throw refused;
+    const { data, error } = await supabaseAdmin
+      .from('join_requests')
+      .update({ status: 'EXPIRED', updated_at: new Date().toISOString() })
+      .eq('id', requestId)
+      .eq('player_id', playerId)
+      .eq('status', 'PENDING')
+      .select('match_id, matches(captain_id)')
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw refused;
+    return { matchId: data.match_id, captainId: (data.matches as any).captain_id };
+  },
+
   async getPlayerJoinRequests(playerId: string): Promise<JoinRequestOutput[]> {
     const isTestMode = isInMemoryTestMode();
     if (!isTestMode && !isServerSupabaseConfigured) {

@@ -1,12 +1,15 @@
 import "../global.css";
 import React, { useEffect } from "react";
 import { AppState, Platform, View } from "../components/theme/Primitives";
-import { Stack, router } from "expo-router";
+import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { enableScreens } from "react-native-screens";
 import * as Linking from "expo-linking";
 import { useAuthStore } from "../store/useAuthStore";
+import { useAreaStore } from "../store/useAreaStore";
+import { showsFooter } from "../utils/footer";
+import { AppDrawer } from "../components/navigation/AppDrawer";
 import { authService } from "../services/authService";
 import { supabase } from "../lib/supabase";
 import {AppGuide} from '../components/guide/AppGuide';
@@ -24,6 +27,14 @@ export default function RootLayout() {
   const colors=useThemeColors();
   const sidebar=useSidebar();
   const { initializeAuth } = useAuthStore();
+  const signedOut = useAuthStore((state) => state.authStatus === "SIGNED_OUT");
+  // A link to a page that needs an account opens the login page instead of a page full of errors.
+  const needsLogin = showsFooter(useSegments(), signedOut);
+  const navigationReady = Boolean(useRootNavigationState()?.key);
+  useEffect(() => {
+    if (needsLogin && navigationReady) router.replace("/(auth)/login");
+  }, [needsLogin, navigationReady]);
+  useEffect(() => void useAreaStore.getState().hydrate(), []);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -97,6 +108,7 @@ export default function RootLayout() {
         </View>
         <AppFooter />
       </View>
+      <AppDrawer />
       <AppGuide />
       <DiscardDialog />
       <InboxBanner />

@@ -15,13 +15,15 @@ interface Props {
   /** Only one choice, for forms. */
   single?: boolean;
   label?: string;
+  /** For a pop-up that only holds this picker: the list is always open, and Done calls this. */
+  onDone?: () => void;
 }
 
 /** A dropdown of main areas. Tapping one that has sub-areas opens them. */
-export function AreaPicker({ cityId = "lahore", value, onChange, single = false, label = "Area" }: Props) {
+export function AreaPicker({ cityId = "lahore", value, onChange, single = false, label = "Area", onDone }: Props) {
   const { cities, error, retry } = useCities();
   const areas = useMemo(() => cities.find((city) => city.id === cityId)?.areas ?? [], [cities, cityId]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onDone));
   const [search, setSearch] = useState("");
   const [opened, setOpened] = useState<string | null>(null);
   const found = useMemo(() => searchAreas(areas, search), [areas, search]);
@@ -41,7 +43,7 @@ export function AreaPicker({ cityId = "lahore", value, onChange, single = false,
   return (
     <View style={{ gap: 8 }}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable
+      {onDone ? null : <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${summary}`}
         accessibilityState={{ expanded: open }}
@@ -51,7 +53,7 @@ export function AreaPicker({ cityId = "lahore", value, onChange, single = false,
         <Ionicons name="location-outline" size={18} color={COLORS.brandPrimary} />
         <Text numberOfLines={1} style={[ui.name, !value.length && { color: COLORS.textSecondary }]}>{summary}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={COLORS.textSecondary} />
-      </Pressable>
+      </Pressable>}
       {open ? (
         <View style={ui.panel}>
           <SearchBar value={search} onChange={setSearch} label="Search areas" placeholder="DHA Phase 5, Gulberg…" />
@@ -62,7 +64,7 @@ export function AreaPicker({ cityId = "lahore", value, onChange, single = false,
                 <Text style={ui.linkText}>Clear</Text>
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Close area list" onPress={() => setOpen(false)} style={ui.link}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close area list" onPress={onDone ?? (() => setOpen(false))} style={ui.link}>
               <Text style={ui.linkText}>Done</Text>
             </Pressable>
           </View>

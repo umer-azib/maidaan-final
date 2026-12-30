@@ -1,5 +1,7 @@
 import { api } from './api';
 import { RuleError, type MatchInvite, type MatchStatus } from './matchLifecycleService';
+import { matchService } from './matchService';
+import { requestFilter } from '../utils/requestFilters';
 import { Sport, SkillLevel } from '../types';
 
 export type JoinRequestStatus =
@@ -88,6 +90,19 @@ export const joinRequestService = {
     }
 
     return [];
+  },
+
+  /** The player takes back a request the captain has not answered. */
+  async cancelJoinRequest(requestId: string): Promise<void> {
+    const res = await api.delete(`/api/join-requests/${requestId}`);
+    if (res.error) throw new RuleError(res.error, res.code);
+  },
+
+  /** How many requests wait for this captain: the "Pending" number on the Join Requests page. */
+  async countPending(): Promise<number> {
+    const matches = (await matchService.getCaptainMatches(true)).filter(({ status }) => status !== 'CANCELLED' && status !== 'COMPLETED');
+    const lists = await Promise.all(matches.map(({ id }) => joinRequestService.getMatchJoinRequests(id, true)));
+    return lists.flat().filter((request) => requestFilter(request) === 'pending').length;
   },
 
   /**

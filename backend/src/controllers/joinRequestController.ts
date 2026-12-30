@@ -85,6 +85,26 @@ export const JoinRequestController = {
   },
 
   /**
+   * DELETE /api/join-requests/:id
+   * The player takes back their own request while it has no answer.
+   */
+  async cancelRequest(req: Request, res: Response): Promise<void> {
+    try {
+      const playerId = req.auth!.userId;
+      const { matchId, captainId } = await SupabaseRepo.cancelJoinRequest(req.params.id, playerId);
+      emitMatchEvent('REQUEST_CANCELLED', matchId, [captainId, playerId], { playerId });
+      res.json({ success: true });
+    } catch (err: any) {
+      if (err instanceof JoinRequestError) {
+        sendRuleFailure(res, { code: err.code, error: err.message });
+        return;
+      }
+      console.error('[JoinRequestController.cancelRequest] Internal error:', err?.message);
+      res.status(500).json({ error: 'Internal server error while cancelling your request.' });
+    }
+  },
+
+  /**
    * GET /api/matches/:id/requests
    * Retrieve join requests for a specific match.
    * Only the owning TEAM_CAPTAIN can access.

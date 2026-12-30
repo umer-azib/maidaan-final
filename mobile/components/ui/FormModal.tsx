@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { BackHandler, StyleSheet } from "react-native";
+import { BackHandler, Platform, StyleSheet } from "react-native";
 import { KeyboardAvoidingView, ScrollView, View } from "../theme/Primitives";
 
 interface Props {
@@ -14,7 +14,8 @@ interface Props {
  */
 export function FormModal({ visible, onClose, children }: Props) {
   useEffect(() => {
-    if (!visible) return;
+    // Browsers have no such button, and React Native logs an error for it there.
+    if (!visible || Platform.OS === "web") return;
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       onClose();
       return true;

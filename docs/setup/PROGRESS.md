@@ -89,6 +89,16 @@ Migrations 20261230000009 and 20261230000010 are applied. 57 of 57 test files pa
 - Area names come from OpenStreetMap and Federal Board of Revenue area lists. Two real venues lie just outside the outline of their area:
   Lawrence Cricket Ground (Shadman) and Lahore Railway Cricket Grounds (Garhi Shahu). Ravi Road and Ferozepur Road have no outline to check
 
+## Drawer and location (2026-12-30, no migration needed)
+All test files pass.
+- [x] Location button beside Create match. It shares one remembered choice with the Area filter and the Venues page
+- [x] Menu on Discover with links per role, and My Matches (`/matches`), also used for Matches I Manage (`/matches?scope=captain`)
+- [x] A player can cancel an unanswered request (`DELETE /api/join-requests/:id`). It ends as EXPIRED and still counts as an attempt
+- [x] A signed-out or expired visit to a page inside the app opens the login page. Before, Discover showed failed requests
+- [x] Checked in Chrome at 320, 360, 412 and 1280 px for each role, with a fake API
+- [ ] The same check signed in as player1, captain1, owner1 and admin1, and the Android back button on a phone
+- The website and the backend must be deployed together: the new Cancel request button needs the new backend
+
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
 - [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)
