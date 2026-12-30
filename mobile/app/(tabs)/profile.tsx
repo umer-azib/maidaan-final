@@ -714,8 +714,8 @@ export default function ProfileScreen() {
                         style={{ color: "#A0A5AD" }}
                         className="text-[#A0A5AD] text-xs font-normal mt-0.5 leading-snug"
                       >
-                        Create matches, recruit players, and manage squad
-                        rosters under your account.
+                        Create matches, recruit players, and answer join
+                        requests under your account.
                       </Text>
                     </View>
                   </View>

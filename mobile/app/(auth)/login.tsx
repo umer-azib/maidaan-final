@@ -6,7 +6,6 @@ import {
   Text,
   Pressable,
   KeyboardAvoidingView,
-  Platform,
   Image,
 } from "../../components/theme/Primitives";
 
@@ -88,19 +87,6 @@ export default function LoginScreen() {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleAppleLogin = () => {
-    if (Platform.OS !== "ios") {
-      setErrors({
-        general: "Apple Sign-In is only available on iOS devices.",
-      });
-      return;
-    }
-    setErrors({
-      general:
-        "Apple Sign-In requires an Apple Developer membership and configuration.",
-    });
   };
 
   const handleForgotPassword = () => {
@@ -254,8 +240,7 @@ export default function LoginScreen() {
               <View className="flex-1 h-[1px] bg-[rgba(255,255,255,0.08)]" />
             </View>
 
-            {/* Social Logins */}
-            <View className="gap-3">
+            <View>
               <Pressable
                 onPress={handleGoogleLogin}
                 accessibilityRole="button"
@@ -266,19 +251,6 @@ export default function LoginScreen() {
                 <Ionicons name="logo-google" size={18} color="#FFFFFF" />
                 <Text className="text-white text-sm font-semibold ml-2.5 shrink">
                   Continue with Google
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleAppleLogin}
-                accessibilityRole="button"
-                accessibilityLabel="Continue with Apple"
-                disabled={isSubmitting}
-                className="w-full min-h-[50px] py-3.5 px-4 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[#141518]/25 flex-row items-center justify-center active:bg-[#1B1D22] mt-2.5 opacity-80"
-              >
-                <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
-                <Text className="text-white text-sm font-semibold ml-2.5 shrink">
-                  Continue with Apple
                 </Text>
               </Pressable>
             </View>

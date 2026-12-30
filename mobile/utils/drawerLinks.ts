@@ -25,7 +25,6 @@ const CAPTAIN: DrawerGroup = {
     { title: "Captain Desk", icon: "clipboard-outline", href: "/captain/dashboard" },
     { title: "Matches I Manage", icon: "list-outline", href: "/matches?scope=captain" },
     { title: "Join Requests", icon: "person-add-outline", href: "/captain/join-requests", count: "requests" },
-    { title: "My Team", icon: "people-outline", href: "/captain/team" },
   ],
 };
 const OWNER: DrawerGroup = {

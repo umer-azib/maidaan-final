@@ -35,7 +35,7 @@ export const STEPS = [
     id: "captains",
     label: "Captains",
     steps: [
-      { title: "Turn on captain mode", text: "Create an account, then add your team from your profile." },
+      { title: "Turn on captain mode", text: "Create an account, then turn on captain mode in your profile." },
       { title: "Create a match", text: "Set the sport, place, time, fee, skill level and how many players you need." },
       { title: "Choose your players", text: "Accept or decline each request, invite players back, and plan the game in the group chat." },
     ],

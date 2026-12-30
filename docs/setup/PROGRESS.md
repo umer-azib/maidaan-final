@@ -164,3 +164,9 @@ All test files pass.
 - New chat only hides earlier messages on this device. Show earlier chats brings them back, and Delete chat history removes them from the server
 - [x] Voice screen, service, packages and permission removed. `RECORD_AUDIO` is blocked in `mobile/app.json`
 - [ ] On a real phone: the keyboard must not cover the message box
+
+## Final removals before the evaluation (2026-12-31, app only)
+- [x] The team page, its member and edit forms and every link to them are gone. `mobile/app/captain/team.tsx` only sends old links to Captain Desk
+- [x] Sign-in is email or Google only
+- Teams and team names stay in the database, and the server is unchanged, so older APKs keep working
+- The AI help documents changed, so the AI uses the new words after the next backend deploy

@@ -164,7 +164,7 @@ test("RAG current-product retrieval benchmark", () => {
     ],
     ["joining match pending acceptance confirmation", "join-requests.md"],
     ["weather unavailable Open-Meteo", "weather.md"],
-    ["VICE_CAPTAIN roster label", "captain-rules.md"],
+    ["Where is the captain's team name shown?", "captain-rules.md"],
     ["Does Maidaan send device push notifications for chat?", "safety.md"],
     [
       "Which venue changes need admin approval again?",
@@ -174,7 +174,7 @@ test("RAG current-product retrieval benchmark", () => {
       "Can the AI assistant accept a request without confirmation?",
       "join-requests.md",
     ],
-    ["How can a captain manage team roster members?", "captain-rules.md"],
+    ["How can a captain manage open slots and join requests?", "captain-rules.md"],
     ["How do I pay for a court?", "faq.md"],
     ["Do I need to pay online or in advance?", "faq.md"],
     ["How do I contact support?", "faq.md"],

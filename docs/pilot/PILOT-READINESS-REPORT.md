@@ -2,7 +2,7 @@
 
 Assessment date: 2026-10-18; installed-phone follow-up: 2026-10-19. Verdict: **STAGE 4 — INTEGRATED MVP**. Critical web journeys now pass with real Supabase identities and persisted data. The user reports installed Android operation, including corrected Admin desk rendering; the itemized Android checklist remains incomplete. Stage 5 is not claimed: detailed remaining native checks, fresh Google OAuth round trips, permanent HTTPS hosting and real owner inventory are still outstanding.
 
-This phase preserves the Cinematic Obsidian + Solar Orange theme and existing features. It adds no GPS, push, Apple sign-in, AI agents, payment providers or real-money operation. The separate welcome-button correction makes its background explicitly orange and text white; real browser checks at 390 and 1280 pixels verified visibility and Create Account navigation. The user also confirmed the orange button is visible in Expo Go on RMX3890, Android 15. Installed APK acceptance remains pending.
+This phase preserves the Cinematic Obsidian + Solar Orange theme and existing features. It adds no GPS, push, AI agents, payment providers or real-money operation. The separate welcome-button correction makes its background explicitly orange and text white; real browser checks at 390 and 1280 pixels verified visibility and Create Account navigation. The user also confirmed the orange button is visible in Expo Go on RMX3890, Android 15. Installed APK acceptance remains pending.
 
 ## Environment and evidence boundaries
 

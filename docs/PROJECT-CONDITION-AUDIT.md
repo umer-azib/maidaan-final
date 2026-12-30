@@ -60,7 +60,6 @@ Legend: `Y` = implemented; `—` = not applicable; `N` = absent. Runtime column 
 | Authentication: restore/refresh/recovery | Y | Y / Supabase | Y | Y | Y, partial | T; mail delivery/device return not exercised | IMPLEMENTED BUT UNVERIFIED |
 | Authentication: Google web | Y | Supabase | Y | Y | Y | L provider enabled; H successful return; no new consent round trip | IMPLEMENTED BUT UNVERIFIED |
 | Authentication: Google native | Y | Supabase | Y | Y | Y, mocked | Expo Go explicitly declines; signed build not tested | PARTIALLY WORKING |
-| Authentication: Apple sign-in | Placeholder | N | N | Button only | N | S handler only displays configuration errors | MISSING |
 | Player: phone/address/photo setup | Y | Y | Y | Y | Y | T; L fields/storage exist | WORKING |
 | Player: Discover/match detail/join | Y | Y | Y | Y | Y, API-heavy | T; fresh real-user end-to-end flow not repeated | PARTIALLY WORKING |
 | Player: real match history/stat updates | Partial | Partial | Counter exists | Y | Limited | Production history is empty; development history is demo content | PARTIALLY WORKING |
@@ -100,7 +99,7 @@ The application has the major requested screen families. Expo resolved the curre
 
 Loading/error/empty states exist in the main data screens. Inputs retain solid readable surfaces, horizontal lists retain native scrolling, and forms/chat use keyboard-handling components. This is implementation evidence; no Android keyboard/keyboard-overlay acceptance test was performed in this audit.
 
-Confirmed frontend defect: captain role guards use legacy primary role precedence, despite valid multi-role state. Other presentation limitations include static 90-minute match duration in `mobile/services/matchService.ts:71`, development-only sample history, hardcoded venue presets, and a nonfunctional Apple sign-in button. A few green capability/status decorations remain, for example the owner activation card in Profile; these are not an entirely different theme. Small secondary labels use low-contrast `#5C616A` over dark/image surfaces and need an accessibility pass. No formal accessibility or full cross-browser score is claimed.
+Confirmed frontend defect: captain role guards use legacy primary role precedence, despite valid multi-role state. Other presentation limitations include static 90-minute match duration in `mobile/services/matchService.ts:71`, development-only sample history, and hardcoded venue presets. A few green capability/status decorations remain, for example the owner activation card in Profile; these are not an entirely different theme. Small secondary labels use low-contrast `#5C616A` over dark/image surfaces and need an accessibility pass. No formal accessibility or full cross-browser score is claimed.
 
 The earlier `output/verification.md` contains broader responsive screenshots/checks. Those historical counts were **not** treated as newly executed UI tests here. Current browser checks specifically reproduced the captain failure and loaded the geographic venue map at phone size. No redesign or styling fix was made.
 
@@ -358,7 +357,7 @@ Expo Go email/password can be used. Google sign-in intentionally requires a Maid
 
 Public-hosting configuration is incomplete. `getBaseUrl()` in `mobile/services/api.ts:30` uses the development backend at port 8081, but returns same-origin `''` on other web ports, ignoring `EXPO_PUBLIC_API_URL`. `getSocketUrl()` likewise chooses the web origin. Consequently a separately hosted web export needs `/api`, `/maps` and Socket.IO routing to the Express server, or explicit URL handling changes. No such deployment/rewrite configuration was found. A successful local export does not establish this hosted behavior.
 
-Google web is configured and previously user-confirmed, but no current public-domain callback was tested. Safari/Firefox compatibility, browser microphone permissions, mobile Safari and hosted WebSocket reconnect were not verified. Apple sign-in remains a placeholder.
+Google web is configured and previously user-confirmed, but no current public-domain callback was tested. Safari/Firefox compatibility, browser microphone permissions, mobile Safari and hosted WebSocket reconnect were not verified.
 
 ## 22. Testing Status
 
@@ -512,7 +511,7 @@ P0 means a concrete gate for the stated scope, not an assertion that every item 
 | **P1** | Notification parity across REST and HITL; admin metrics should distinguish query failure from zero | Trustworthy state and operations |
 | **P1** | Normalize scheduling dates/times; complete or clearly scope match history/statistics | Predictable match lifecycle |
 | **P1** | Triage 36 dependency advisories, add reporter-facing flow and release smoke tests | Public exposure and maintainability |
-| **P2** | GPS/geocoding/distance, push notifications, Apple sign-in, second live payment provider, multi-instance scale | Optional expansion; do not market as present |
+| **P2** | GPS/geocoding/distance, push notifications, second live payment provider, multi-instance scale | Optional expansion; do not market as present |
 | **P2** | Remove dead applet/mock/assets, reconcile docs/lockfiles, improve UUID member-selection UX and minor contrast | Cleanup after critical acceptance work |
 
 ## 33. Recommended Next Steps

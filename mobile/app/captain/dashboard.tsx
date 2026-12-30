@@ -175,7 +175,7 @@ export default function CaptainDashboardScreen() {
               }}
             >
               This workspace is reserved for Team Captain accounts to manage
-              fixtures and team rosters.
+              fixtures and join requests.
             </Text>
 
             <View style={{ width: "100%", marginTop: 24, gap: 12 }}>
@@ -768,67 +768,6 @@ function CaptainWorkspace({
               </View>
             </View>
 
-            {/* Squad Roster Strip */}
-            <View
-              style={{
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                backgroundColor: "#1B1D22",
-                borderTopWidth: 1,
-                borderTopColor: "rgba(255,255,255,0.06)",
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 8,
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}>
-                <Ionicons name="people-outline" size={15} color="#E85D26" />
-                <Text
-                  style={{
-                    color: "#FFFFFF",
-                    fontSize: 12,
-                    fontWeight: "700",
-                    marginLeft: 6,
-                  }}
-                >
-                  {captainTeam?.memberCount
-                    ? `${captainTeam.memberCount} Squad Members`
-                    : "Official Team Roster"}
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={() => router.push("/captain/team")}
-                accessibilityRole="button"
-                accessibilityLabel="Manage Squad Roster"
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: "rgba(232,93,38,0.12)",
-                  borderWidth: 1,
-                  borderColor: "rgba(232,93,38,0.3)",
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    color: "#E85D26",
-                    fontSize: 11,
-                    fontWeight: "800",
-                    textTransform: "uppercase",
-                    letterSpacing: 0.5,
-                    marginRight: 3,
-                  }}
-                >
-                  Manage Roster
-                </Text>
-                <Ionicons name="chevron-forward" size={12} color="#E85D26" />
-              </Pressable>
-            </View>
           </View>
         </View>
 
@@ -1162,73 +1101,6 @@ function CaptainWorkspace({
               </Text>
               <Ionicons name="arrow-forward" size={15} color="#E85D26" />
             </View>
-          </Pressable>
-
-          {/* Action 3: MANAGE SQUAD ROSTER */}
-          <Pressable
-            onPress={() => router.push("/captain/team")}
-            accessibilityRole="button"
-            accessibilityLabel="Manage Team Squad and Roster"
-            style={{
-              width: "100%",
-              backgroundColor: "rgba(20,21,24,.24)",
-              borderRadius: 20,
-              padding: 16,
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.08)",
-              marginTop: 10,
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: 8,
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "#1B1D22",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.08)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginRight: 12,
-                }}
-              >
-                <Ionicons name="people-outline" size={18} color="#E85D26" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    color: "#FFFFFF",
-                    fontSize: 13,
-                    fontWeight: "800",
-                    textTransform: "uppercase",
-                    letterSpacing: 0.5,
-                  }}
-                >
-                  My Squad & Roster
-                </Text>
-                <Text
-                  style={{
-                    color: "#A0A5AD",
-                    fontSize: 11,
-                    fontWeight: "500",
-                    marginTop: 1,
-                  }}
-                >
-                  {captainTeam
-                    ? `${captainTeam.name} • ${captainTeam.memberCount || 1} members`
-                    : "Manage official team roster"}
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#A0A5AD" />
           </Pressable>
         </View>
 

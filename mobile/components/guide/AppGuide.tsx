@@ -84,7 +84,7 @@ const ROLE_CHAPTERS = {
   TEAM_CAPTAIN: {
     title: "Captain workspace",
     steps: [
-      "Create your team, then create a match with its sport, venue, time, number of players and fee. Choosing a free slot also books the court; you pay at the venue.",
+      "Create a match with its sport, venue, time, number of players and fee. Choosing a free slot also books the court; you pay at the venue.",
       "Accept or decline each join request. Accepting a player you turned down before sends a timed invite instead, and they join only if they accept it.",
       "Use Captain Desk to manage open spots and open the squad chat. When you cancel a match, you choose whether to keep or release its booked slot.",
     ],
