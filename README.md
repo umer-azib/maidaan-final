@@ -4,11 +4,7 @@ Final Year Project (FYP) mobile application and backend service.
 
 ## Credits
 
-Maidaan was originally created by **Zaeem** ([@zaeemafzal-hub](https://github.com/zaeemafzal-hub)), who built the
-app, backend and design in October 2026. The original project is
-[Maidaan-Ai-sports-Coach-and-Matchmaking](https://github.com/zaeemafzal-hub/Maidaan-Ai-sports-Coach-and-Matchmaking).
-This copy continues that work with a separate database, skill levels per sport, timed re-invites,
-several venues per owner and further fixes. It starts with a fresh Git history, so the original commits are not shown here.
+Final Year Project by Zaeem Afzal, Umer Azib and Shafi Ilyas
 
 Map data and venue locations © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 

@@ -10,7 +10,6 @@ import { Brand, PageLink, SectionLink } from "../landing/WebLinks";
 import "../landing/landing.css";
 
 const APK_URL = androidAppUrl(process.env.EXPO_PUBLIC_ANDROID_APK_URL);
-const PROJECT_URL = "https://github.com/zaeemafzal-hub/Maidaan-Ai-sports-Coach-and-Matchmaking";
 
 function Header() {
   const [open, setOpen] = useState(false);
@@ -228,7 +227,7 @@ export default function WelcomeScene() {
             <PageLink to="/terms">Terms</PageLink>
           </nav>
           <p>To contact support, log in and open Help from the menu.</p>
-          <p><a href={PROJECT_URL} target="_blank" rel="noreferrer">Based on the original project by Zaeem Afzal</a></p>
+          <p>Final Year Project by Zaeem Afzal, Umer Azib and Shafi Ilyas</p>
         </div>
       </footer>
     </div>

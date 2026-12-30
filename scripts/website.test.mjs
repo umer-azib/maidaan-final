@@ -30,7 +30,7 @@ test('the website says what is true: Lahore, pay at the venue, demo listings', (
   assert.match(words, /Only Lahore for now/);
   assert.match(words, /You pay at the venue/);
   assert.match(words, /The listings are demos/);
-  assert.match(read('components/ui/WelcomeScene.web.tsx'), /Based on the original project by Zaeem Afzal/);
+  assert.match(read('components/ui/WelcomeScene.web.tsx'), /Final Year Project by Zaeem Afzal, Umer Azib and Shafi Ilyas/);
 });
 
 test('the Privacy Policy is public, linked and covers what the app does', () => {
