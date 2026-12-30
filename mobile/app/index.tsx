@@ -1,8 +1,11 @@
 import React, { useEffect, useRef } from "react";
 import { ThemedScreen } from "../components/ui/ThemedScreen";
-import { View, Text, Pressable, ActivityIndicator } from "../components/theme/Primitives";
+import { Platform, View, Text, Pressable, SafeAreaView, ActivityIndicator } from "../components/theme/Primitives";
 import { router } from "expo-router";
 import { useAuthStore } from "../store/useAuthStore";
+
+// Every website visit starts here, so the web skips the 1.8 MB background picture for this short wait.
+const Screen = Platform.OS === "web" ? SafeAreaView : ThemedScreen;
 
 export default function Index() {
   const {
@@ -65,7 +68,7 @@ export default function Index() {
   }, [isInitialized, authStatus, currentUser, activeMode]);
 
   return (
-    <ThemedScreen
+    <Screen
       style={{
         flex: 1,
         backgroundColor: "transparent",
@@ -93,6 +96,6 @@ export default function Index() {
       ) : (
         <ActivityIndicator size="large" color="#E85D26" />
       )}
-    </ThemedScreen>
+    </Screen>
   );
 }

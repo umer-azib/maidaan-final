@@ -114,6 +114,15 @@ All test files pass.
 - The website and the backend must be deployed together
 - Models: `gemini-3.5-flash-lite` with `openai/gpt-oss-20b` on Groq as backup
 
+## Website front page (2026-12-30, web only)
+- [x] One-page website in `mobile/components/ui/WelcomeScene.web.tsx`, words in `mobile/components/landing/content.ts`. The Android app still uses `WelcomeScene.tsx`
+- [x] Screenshots in `mobile/public/site` come from the real app with test accounts. No emails, phone numbers or private messages
+- [x] Title, description and link preview in `mobile/public/index.html`. The web build adds the site's address to the preview picture, using Vercel's `VERCEL_PROJECT_PRODUCTION_URL`
+- [x] A signed-in visitor goes to Discover from `/` and `/welcome`. Login, sign-up, email confirmation and password reset checked in Chrome with a fake sign-in service
+- [x] Checked at 360, 412, 768, 1024 and 1440 px in dark and light mode, and by keyboard
+- [ ] Set `EXPO_PUBLIC_ANDROID_APK_URL` in Vercel and redeploy when the APK link exists. Until then the Android section is hidden
+- [ ] Change the website's words when real venues replace the demo listings, or when online payment starts
+
 ## Build phases (approved by owner)
 - [x] 1. Real data only: demo fixtures removed; Discover, profile and create-match use Supabase only. No `mobile/.env` change needed
 - [x] 2. Skill level per sport (migration 20261230000001 applied; tests pass)
