@@ -40,7 +40,12 @@
       "expo-web-browser"
     ],
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "hasGoogleMapsAndroidKey": false,
+      "eas": {
+        "projectId": "cad6fc30-ceb7-4b5b-a041-48a2e11ec4ba"
+      }
+    },
+    "owner": "ronniete"
   }
 }
