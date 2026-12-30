@@ -1,3 +1,5 @@
+import { FormModal } from "../../components/ui/FormModal";
+import { fullDate } from "../../utils/pakistanTime";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useMemo, useCallback } from "react";
@@ -96,7 +98,7 @@ function formatTimeAgo(dateString: string): string {
     if (diffHours < 24) return `${diffHours}h ago`;
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
+    return fullDate(dateString);
   } catch {
     return dateString;
   }
@@ -198,7 +200,7 @@ export default function ReportReviewScreen() {
             This review desk is restricted to Maidaan administrators.
           </Text>
 
-          <View className="w-full mt-6 space-y-3">
+          <View className="w-full mt-6 gap-3">
             <PrimaryButton
               title="RETURN TO DISCOVER"
               variant="primary"
@@ -306,7 +308,7 @@ export default function ReportReviewScreen() {
                   Fair Play Governance
                 </Text>
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   className="text-[#FFFFFF] text-base font-black uppercase tracking-tight"
                 >
                   Conduct & Safety Audit
@@ -404,7 +406,7 @@ export default function ReportReviewScreen() {
             showsHorizontalScrollIndicator={false}
             className="flex-row"
           >
-            <View className="flex-row space-x-1.5 bg-[#141518]/25 p-1 rounded-xl border border-white/[0.08]">
+            <View className="flex-row gap-1.5 bg-[#141518]/25 p-1 rounded-xl border border-white/[0.08]">
               {(
                 [
                   { id: "OPEN", label: `Open (${openCount})` },
@@ -442,7 +444,7 @@ export default function ReportReviewScreen() {
 
         {/* REPORT LISTING SECTION */}
         <View className="px-4 mt-4">
-          <View className="flex-row items-center justify-between mb-2.5">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2.5">
             <Text
               accessibilityRole="header"
               className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold"
@@ -530,7 +532,7 @@ export default function ReportReviewScreen() {
                   className="bg-[#141518]/25 rounded-2xl border border-white/[0.08] p-4 mb-3 shadow-sm"
                 >
                   {/* Top Bar: Category & Status Badges */}
-                  <View className="flex-row items-center justify-between">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between">
                     <View className="flex-row items-center">
                       <View className="bg-[#1B1D22] px-2.5 py-0.5 rounded-lg border border-white/[0.08] mr-2">
                         <Text className="text-[#A0A5AD] text-[10px] font-mono font-bold uppercase">
@@ -594,7 +596,7 @@ export default function ReportReviewScreen() {
                   {/* Match Context Box */}
                   {item.matchId ? (
                     <View className="mt-2.5 p-3 bg-[#1B1D22] rounded-xl border border-white/[0.08]">
-                      <View className="flex-row items-center justify-between mb-1">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1">
                         <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">
                           Associated Match
                         </Text>
@@ -610,7 +612,7 @@ export default function ReportReviewScreen() {
                         {item.matchTitle || "Unnamed Match"}
                       </Text>
 
-                      <View className="flex-row items-center justify-between mt-1.5 pt-1.5 border-t border-white/[0.08]">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mt-1.5 pt-1.5 border-t border-white/[0.08]">
                         <Text
                           className="text-[#A0A5AD] text-[10px] font-mono"
                           numberOfLines={1}
@@ -741,7 +743,7 @@ export default function ReportReviewScreen() {
                         </View>
                       </View>
                     ) : isResolved ? (
-                      <View className="p-3 bg-[#E85D26]/10 rounded-xl border border-[#E85D26]/30 flex-row items-center justify-between">
+                      <View className="p-3 bg-[#E85D26]/10 rounded-xl border border-[#E85D26]/30 flex-row flex-wrap gap-2 items-center justify-between">
                         <View className="flex-row items-center">
                           <Ionicons
                             name="checkmark-circle"
@@ -764,7 +766,7 @@ export default function ReportReviewScreen() {
                         />
                       </View>
                     ) : (
-                      <View className="p-3 bg-[#1B1D22] rounded-xl border border-white/[0.08] flex-row items-center justify-between">
+                      <View className="p-3 bg-[#1B1D22] rounded-xl border border-white/[0.08] flex-row flex-wrap gap-2 items-center justify-between">
                         <View className="flex-row items-center">
                           <Ionicons
                             name="close-circle-outline"
@@ -817,25 +819,15 @@ export default function ReportReviewScreen() {
         </View>
       </ThemedScroll>
 
-      {/* One native window: switch between inspection and confirmation inside it. */}
-      {(confirmModal || inspectReport) ? (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => {
-            if (isSubmitting) return;
-            if (confirmModal) {
-              setConfirmModal(null);
-              setAdminNoteInput("");
-            } else {
-              setInspectReport(null);
-            }
-          }}
-        >
-          {confirmModal ? (
-            <View className="flex-1 bg-[#0C0D0E]/85 items-center justify-center p-5">
-              <View className="w-full max-w-sm bg-[#141518]/25 rounded-2xl p-6 border border-white/[0.08] shadow-2xl">
+      {/* The confirmation has a text field, so it is drawn on the page and replaces the inspection window. */}
+      <FormModal
+        visible={!!confirmModal}
+        onClose={() => {
+          if (isSubmitting) return;
+          setConfirmModal(null);
+          setAdminNoteInput("");
+        }}
+      >
                 {confirmModal ? (
                   <>
                     <View
@@ -939,7 +931,7 @@ export default function ReportReviewScreen() {
                         {decisionError}
                       </Text>
                     ) : null}
-                    <View className="space-y-2 mt-1">
+                    <View className="gap-2 mt-1">
                       <PrimaryButton
                         title={
                           isSubmitting
@@ -972,11 +964,18 @@ export default function ReportReviewScreen() {
                     </View>
                   </>
                 ) : null}
-              </View>
-            </View>
-          ) : (
+      </FormModal>
+      {inspectReport && !confirmModal ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => {
+            if (!isSubmitting) setInspectReport(null);
+          }}
+        >
             <View className="flex-1 bg-[#0C0D0E]/85 justify-end">
-              <View className="bg-[#141518]/25 rounded-t-3xl p-6 border-t border-white/[0.08] "
+              <View className="bg-[#141518] rounded-t-3xl p-6 border-t border-white/[0.08] "
                 style={{ height: "85%" }}>
                 {inspectReport ? (
                   <ThemedScroll kind="form" style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -998,7 +997,7 @@ export default function ReportReviewScreen() {
                     </View>
 
                     {/* Table Breakdown */}
-                    <View className="mt-4 bg-[#1B1D22] rounded-2xl border border-white/[0.08] p-4 space-y-3">
+                    <View className="mt-4 bg-[#1B1D22] rounded-2xl border border-white/[0.08] p-4 gap-3">
                       <View>
                         <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">
                           Incident Category
@@ -1082,7 +1081,7 @@ export default function ReportReviewScreen() {
 
                     {/* Action buttons if open or follow-up */}
                     {inspectReport.status === "OPEN" ? (
-                      <View className="space-y-2 mt-4">
+                      <View className="gap-2 mt-4">
                         <View className="flex-row gap-2">
                           <Pressable
                             onPress={() => {
@@ -1155,7 +1154,6 @@ export default function ReportReviewScreen() {
                 ) : null}
               </View>
             </View>
-          )}
         </Modal>
       ) : null}
     </ThemedScreen>

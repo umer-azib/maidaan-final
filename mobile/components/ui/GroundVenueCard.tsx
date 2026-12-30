@@ -52,7 +52,7 @@ export const GroundVenueCard: React.FC<GroundVenueCardProps> = ({
         <View className="absolute inset-0 bg-[#0C0D0E]/40" />
 
         {/* Top Badges */}
-        <View className="absolute top-3 left-3 right-3 flex-row items-center justify-between">
+        <View className="absolute top-3 left-3 right-3 flex-row flex-wrap gap-2 items-center justify-between">
           <View className="flex-row items-center flex-wrap gap-1.5">
             {sports.slice(0, 3).map((s) => (
               <View
@@ -77,7 +77,7 @@ export const GroundVenueCard: React.FC<GroundVenueCardProps> = ({
         </View>
 
         {/* Bottom Distance & Courts Count Pill */}
-        <View className="absolute bottom-3 left-3 right-3 flex-row items-center justify-between">
+        <View className="absolute bottom-3 left-3 right-3 flex-row flex-wrap gap-2 items-center justify-between">
           <View className="bg-[#0C0D0E]/90 px-3 py-1 rounded-full flex-row items-center border border-[rgba(255,255,255,0.12)]">
             <Ionicons name="location-sharp" size={12} color="#E85D26" />
             <Text className="text-[#AEB6BE] text-xs font-medium ml-1">

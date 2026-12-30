@@ -5,10 +5,14 @@ import { Role, User, PlayerProfile, CaptainProfile, HubOwnerProfile, AppMode, On
 import { authService } from '../services/authService';
 import { AuthStorage } from '../services/storage';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { socketService } from '../services/socketService';
+import { withTimeLimit } from '../utils/timeLimit';
 
 import { defaultMode, resolveActiveMode } from '../utils/capabilities';
 
+const SLOW_START = 'Maidaan is taking too long to start. Check your internet connection and try again.';
+const START_LIMIT_MS = 20_000;
 const ACTIVE_MODE_KEY = 'maidaan_active_mode';
 
 export type AuthStatus =
@@ -274,6 +278,8 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
         authSubscriptionInitialized = true;
         try {
           supabase.auth.onAuthStateChange((event, session) => {
+            // Step 2 below reads the first session itself, so a slow connection does not sign anyone out.
+            if (event === 'INITIAL_SESSION') return;
             // Do not await Supabase calls inside its auth lock.
             setTimeout(() => {
               void (async () => {
@@ -320,21 +326,17 @@ const authStoreCreator: StateCreator<AuthState> = (set, get) => ({
       // Step 2: Check current Supabase session
       let token: string | null = null;
       if (isSupabaseConfigured) {
-        try {
-          const { data, error } = await supabase.auth.getSession();
-          if (error) throw error;
-          if (data?.session?.access_token) {
-            token = data.session.access_token;
-          }
-        } catch {
-          // ignore
-        }
+        const { data, error } = await withTimeLimit(supabase.auth.getSession(), START_LIMIT_MS, SLOW_START);
+        // No connection is not the same as being signed out. Any other error means the session is no longer valid.
+        if (isAuthRetryableFetchError(error)) throw new Error(SLOW_START);
+        token = data?.session?.access_token ?? null;
       } else {
         token = await AuthStorage.getToken();
       }
 
       // Step 3: If no valid session exists, mark as SIGNED_OUT
       if (!token) {
+        await AuthStorage.removeToken();
         set({
           authStatus: 'SIGNED_OUT',
           currentUser: null,

@@ -1,3 +1,4 @@
+import { realPhone } from "../../utils/realPhone";
 import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
@@ -255,11 +256,11 @@ export default function HubDashboardScreen() {
                       {hubData?.location || "Lahore"}
                     </Text>
                   </View>
-                  {hubData?.contactNumber && (
+                  {realPhone(hubData?.contactNumber) && (
                     <View className="flex-row items-center mt-1">
                       <Ionicons name="call-outline" size={13} color="#8E9298" />
                       <Text className="text-[#8E9298] text-xs ml-1 font-medium">
-                        {hubData.contactNumber}
+                        {realPhone(hubData?.contactNumber)}
                       </Text>
                     </View>
                   )}
@@ -415,7 +416,7 @@ export default function HubDashboardScreen() {
 
             {/* Section: Court Availability Breakdown */}
             <View className="mb-5">
-              <View className="flex-row items-center justify-between mb-3">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3">
                 <Text className="text-white text-sm font-bold uppercase tracking-wider">
                   Court Availability
                 </Text>
@@ -498,7 +499,7 @@ export default function HubDashboardScreen() {
 
             {/* Courts Preview Section */}
             <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-3">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3">
                 <Text className="text-white text-sm font-bold uppercase tracking-wider">
                   Registered Courts
                 </Text>

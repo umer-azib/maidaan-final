@@ -6,7 +6,6 @@ import {
   Pressable,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "../../components/theme/Primitives";
 
@@ -21,6 +20,7 @@ import {
   OptimisticChatMessage,
 } from "../../components/chat/MessageBubble";
 import { ChatComposer } from "../../components/chat/ChatComposer";
+import { useKeyboardShown } from "../../utils/useKeyboardShown";
 import { useInboxStore } from "../../store/useInboxStore";
 import { ChatEmptyState } from "../../components/chat/ChatEmptyState";
 
@@ -28,6 +28,8 @@ export default function ChatRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string; type?: string }>();
   const { currentUser } = useAuthStore();
   const flatListRef = useRef<FlatList<OptimisticChatMessage>>(null);
+
+  useKeyboardShown(() => flatListRef.current?.scrollToEnd({ animated: true }));
 
   const roomId = typeof id === "string" ? id : "";
 
@@ -403,7 +405,7 @@ export default function ChatRoomScreen() {
             >
               {room?.title || "MATCH CHANNEL"}
             </Text>
-            <View className="flex-row items-center mt-0.5">
+            <View className="flex-row flex-wrap items-center mt-0.5">
               <Text className="text-[#E85D26] text-[10px] font-bold uppercase tracking-wider">
                 {isGroup ? "MATCH SQUAD" : "DIRECT"}
               </Text>
@@ -465,9 +467,7 @@ export default function ChatRoomScreen() {
 
       {/* Main Messages FlatList Area */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
         {loading ? (
           <View className="flex-1 items-center justify-center p-8">

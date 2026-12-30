@@ -2,6 +2,7 @@ import { parseMatchDetails } from '../utils/matchDetails.js';
 import { announceSlots } from '../socket/socketServer.js';
 import { validateFutureSchedule } from '../utils/schedule.js';
 import { Request, Response } from 'express';
+import { parseAreas } from '../utils/search.js';
 import { SupabaseRepo, Sport, SkillLevel } from '../models/supabaseRepo.js';
 import { MatchLifecycleRepo, usesSqlRules } from '../models/matchLifecycleRepo.js';
 
@@ -144,6 +145,14 @@ export const MatchController = {
         filters.skillLevel = skillLevel;
       }
       const { q, date, openSlots } = req.query;
+      if (req.query.areas !== undefined) {
+        const areas = parseAreas(req.query.areas);
+        if (!areas) {
+          res.status(400).json({ error: 'Choose up to 20 areas.' });
+          return;
+        }
+        filters.areas = areas;
+      }
       if (q !== undefined) {
         if (typeof q !== 'string' || q.length > 100) {
           res.status(400).json({ error: 'Search with at most 100 characters.' });

@@ -8,7 +8,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
 } from "../theme/Primitives";
 import { SafeAreaView } from "../theme/Primitives";
 import * as ImagePicker from "expo-image-picker";
@@ -61,6 +60,7 @@ export const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   button: {
+    maxWidth: "100%",
     backgroundColor: COLORS.brandPrimary,
     paddingHorizontal: 24,
     paddingVertical: 14,
@@ -134,7 +134,6 @@ export function Page({
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ArtworkScrollView
           kind={artwork}

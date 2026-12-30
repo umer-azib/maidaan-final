@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fetchWithLimit } from '../utils/timeLimit';
 
 const supabaseUrl =
   process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -19,6 +20,7 @@ export const isSupabaseConfigured = Boolean(
 );
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: fetchWithLimit },
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,

@@ -156,7 +156,7 @@ export function AppGuide() {
           accessibilityViewIsModal
           className="w-full max-w-[640px] max-h-[88%] rounded-3xl bg-[#141518] border border-white/[0.12] overflow-hidden"
         >
-          <View className="px-5 pt-4 flex-row justify-between items-center">
+          <View className="px-5 pt-4 flex-row flex-wrap gap-2 justify-between items-center">
             <Text className="text-[#E85D26] text-xs font-bold uppercase tracking-wider">
               Your Maidaan guide
             </Text>
@@ -220,7 +220,7 @@ export function AppGuide() {
               </View>
             ))}
           </ScrollView>
-          <View className="px-5 py-4 border-t border-white/[0.08] flex-row items-center justify-between gap-3">
+          <View className="px-5 py-4 border-t border-white/[0.08] flex-row flex-wrap items-center justify-between gap-3">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Previous guide chapter"

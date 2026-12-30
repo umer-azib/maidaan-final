@@ -5,7 +5,8 @@ import { allowsMemoryStores } from "../config/runtime.js";
 import { SupabaseRepo, Sport, CourtStatus, venueOwnerId, type HubOwnerProfileRecord } from "./supabaseRepo.js";
 import { BookingRepo } from "./bookingRepo.js";
 import { SlotPaymentPolicy } from "../utils/bookingPolicy.js";
-import { serviceLocation, normalizeLocation } from "../config/locations.js";
+import { serviceLocation, normalizeLocation, areaName } from "../config/locations.js";
+import { realPhone } from "../utils/publicContact.js";
 
 export class VenueError extends Error {
   constructor(
@@ -164,7 +165,7 @@ function publicVenue(
     ownerId: personId,
     name: hub.hub_name,
     location: hub.location,
-    contactNumber: hub.contact_number || "",
+    contactNumber: realPhone(hub.contact_number) || "",
     sports: hub.sports,
     isVerified: hub.is_verified,
     demoListing: "demoListing" in hub && hub.demoListing,
@@ -493,6 +494,7 @@ export const VenueRepo = {
     cityId = "lahore",
     areaId = "",
     areaSearch = "",
+    areas: string[] = [],
   ) {
     // This method feeds public browsing and other user-facing discovery paths.
     // Never rely on the caller or frontend to hide pending/unverified venues.
@@ -514,6 +516,7 @@ export const VenueRepo = {
           hub.cityId === cityId && Boolean(serviceLocation(hub.cityId).city),
       )
       .filter((hub) => !areaId || hub.areaId === areaId)
+      .filter((hub) => !areas.length || areas.includes(hub.areaLabel || areaName(hub.location)))
       .filter(
         (hub) =>
           !areaSearch ||

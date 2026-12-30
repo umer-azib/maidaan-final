@@ -1,3 +1,4 @@
+import { matchWhen } from '../../utils/matchTime.js';
 import { decideJoinRequest } from '../../services/joinDecisionService.js';
 import { validateFutureSchedule } from '../../utils/schedule.js';
 import crypto from 'crypto';
@@ -387,7 +388,7 @@ async function executeCaptainActionOnce(
       return {
         success: true,
         status: 'EXECUTED',
-        message: `Match "${created.title}" successfully created for ${created.date} at ${created.startTime}!`,
+        message: `Match "${created.title}" successfully created for ${matchWhen(created.date, created.startTime)}!`,
         result: execResult,
       };
     } catch (err: unknown) {

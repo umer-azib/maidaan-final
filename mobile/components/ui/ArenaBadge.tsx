@@ -110,7 +110,7 @@ export const ArenaBadge: React.FC<ArenaBadgeProps> = ({
 
   return (
     <View
-      className={`flex-row items-center rounded-full ${
+      className={`flex-row items-center rounded-full max-w-full ${
         isSm ? 'px-2.5 py-0.5' : 'px-3.5 py-1'
       } ${container} ${className}`}
     >
@@ -118,7 +118,7 @@ export const ArenaBadge: React.FC<ArenaBadgeProps> = ({
         <View className={`w-1.5 h-1.5 rounded-full ${dotColor} mr-1.5`} />
       )}
       <Text
-        className={`tracking-wider uppercase ${
+        className={`shrink tracking-wider uppercase ${
           isSm ? 'text-[10px]' : 'text-xs'
         } ${text}`}
       >

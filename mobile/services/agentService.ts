@@ -88,6 +88,7 @@ export interface AgentHubData {
   hubName?: string;
   userId?: string;
   contactNumber?: string | null;
+  demoListing?: boolean;
   sports: string[];
   location: string;
   courtCount: number;
@@ -113,6 +114,7 @@ export interface CreateMatchDraftSummary {
   area?: string;
   date?: string;
   time?: string;
+  startTime?: string;
   capacity?: number;
   skillLevel?: string;
   contributionPerPlayer?: number | null;

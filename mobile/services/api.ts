@@ -105,9 +105,15 @@ class ApiClient {
     const timeoutMs = Number.isFinite(configuredTimeoutMs) && configuredTimeoutMs >= 1000
       ? Math.max(defaultTimeoutMs, Math.min(configuredTimeoutMs, 120000))
       : defaultTimeoutMs;
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // The limit covers the session check too: a sign-in refresh that never answers must not block the screen.
+    let expire: (reason: unknown) => void = () => {};
+    const expired = new Promise<never>((_resolve, reject) => { expire = reject; });
+    const timer = setTimeout(() => {
+      controller.abort();
+      expire({ name: 'AbortError' });
+    }, timeoutMs);
 
-    try {
+    const send = async (): Promise<ApiResponse<T>> => {
       const headers = await this.getHeaders(options.headers, options.expectedUserId);
       if (path.startsWith('/api/hub/')) {
         // Hub owners can run several venues; the server checks that this one is theirs.
@@ -133,6 +139,7 @@ class ApiClient {
         try {
           const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
           if (!refreshError && refreshData?.session?.access_token) {
+            clearTimeout(timer); // The second try has its own limit.
             return await this.request<T>(endpoint, {
               ...options,
               _isRetry: true,
@@ -169,6 +176,10 @@ class ApiClient {
         status,
         data: json as T,
       };
+    };
+
+    try {
+      return await Promise.race([send(), expired]);
     } catch (err: unknown) {
       const isAbort = (err as any)?.name === 'AbortError';
       return {

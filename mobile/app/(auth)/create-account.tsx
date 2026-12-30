@@ -6,7 +6,6 @@ import {
   Text,
   Pressable,
   KeyboardAvoidingView,
-  Platform,
   Image,
 } from "../../components/theme/Primitives";
 
@@ -191,7 +190,6 @@ export default function CreateAccountScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ThemedScroll
@@ -231,7 +229,7 @@ export default function CreateAccountScreen() {
               </View>
             )}
 
-            <View className="space-y-4">
+            <View className="gap-4">
               <FormInput
                 label="Full Name"
                 value={fullName}

@@ -6,7 +6,6 @@ import {
   Text,
   Pressable,
   KeyboardAvoidingView,
-  Platform,
 } from "../../components/theme/Primitives";
 
 import { router } from "expo-router";
@@ -81,7 +80,6 @@ export default function ResetPasswordScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ThemedScroll
@@ -141,7 +139,7 @@ export default function ResetPasswordScreen() {
                 </View>
               )}
 
-              <View className="space-y-4">
+              <View className="gap-4">
                 <FormInput
                   label="New Password"
                   value={newPassword}
@@ -184,7 +182,7 @@ export default function ResetPasswordScreen() {
                 />
               </View>
 
-              <View className="mt-8 space-y-3">
+              <View className="mt-8 gap-3">
                 <PrimaryButton
                   title="Update Password"
                   onPress={handleUpdatePassword}

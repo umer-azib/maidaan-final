@@ -14,12 +14,14 @@ import {AppearanceSync,useThemeColors} from '../components/theme/AppearanceContr
 import {InvitePopup} from '../components/invites/InvitePopup';
 import {InboxBanner} from '../components/notifications/InboxBanner';
 import {ScreenLoading} from '../components/ui/ScreenLoading';
+import {AppFooter,useSidebar} from '../components/navigation/AppFooter';
 
 // Disable experimental native screen transitions in Expo Go to avoid makeMutable crash
 enableScreens(false);
 
 export default function RootLayout() {
   const colors=useThemeColors();
+  const sidebar=useSidebar();
   const { initializeAuth } = useAuthStore();
 
   useEffect(() => {
@@ -77,18 +79,26 @@ export default function RootLayout() {
       <AppearanceSync />
       <StatusBar style={colors.canvas==='#0C0D0E'?'light':'dark'} />
       <View style={{flex:1}}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.canvas },
-          animation: "none",
-          gestureEnabled: false,
-        }}
-      />
+      <View style={{flex:1,flexDirection:sidebar?'row-reverse':'column'}}>
+        <View style={{flex:1}}>
+          {/* Its own provider: pages above the footer need no extra space for the phone's bottom bar. */}
+          <SafeAreaProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.canvas },
+                animation: "none",
+                gestureEnabled: false,
+              }}
+            />
+          </SafeAreaProvider>
+          <ScreenLoading />
+        </View>
+        <AppFooter />
+      </View>
       <AppGuide />
       <InboxBanner />
       <InvitePopup />
-      <ScreenLoading />
       </View>
     </SafeAreaProvider>
   );

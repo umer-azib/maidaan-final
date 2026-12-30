@@ -8,7 +8,6 @@ import {
   Modal,
   Image,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "../../components/theme/Primitives";
 
@@ -187,7 +186,6 @@ export default function CaptainSetupScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ThemedScroll
@@ -210,7 +208,7 @@ export default function CaptainSetupScreen() {
 
             {/* Hero Content Overlay */}
             <View className="absolute bottom-3 left-5 right-5 z-10">
-              <View className="flex-row items-center mb-1">
+              <View className="flex-row flex-wrap items-center mb-1">
                 <Text className="text-[#E85D26] text-[10px] font-black uppercase tracking-widest">
                   TEAM CAPTAIN SETUP
                 </Text>
@@ -273,7 +271,7 @@ export default function CaptainSetupScreen() {
                     >
                       {teamName.trim() || currentUser?.name || "Squad Captain"}
                     </Text>
-                    <View className="flex-row items-center mt-0.5">
+                    <View className="flex-row flex-wrap items-center mt-0.5">
                       <Text className="text-[#E85D26] text-[11px] font-bold uppercase tracking-wide">
                         TEAM CAPTAIN
                       </Text>
@@ -320,7 +318,7 @@ export default function CaptainSetupScreen() {
 
             {/* Section 3: Primary Sport (Single Select) */}
             <View className="mb-5">
-              <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                 <Text className="text-[#FFFFFF] text-xs font-bold tracking-wider uppercase">
                   PRIMARY SPORT
                 </Text>
@@ -330,7 +328,7 @@ export default function CaptainSetupScreen() {
               </View>
 
               {/* 4 Sport Cards Grid Row */}
-              <View className="flex-row space-x-2">
+              <View className="flex-row gap-2">
                 {ALL_SPORTS.map((item) => {
                   const isSelected = primarySport === item.sport;
                   return (
@@ -353,7 +351,7 @@ export default function CaptainSetupScreen() {
 
             {/* Section 4: Default Skill Range */}
             <View className="mb-5">
-              <View className="flex-row items-center justify-between mb-1">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1">
                 <Text className="text-[#FFFFFF] text-xs font-bold tracking-wider uppercase">
                   DEFAULT SKILL TIER
                 </Text>
@@ -366,7 +364,7 @@ export default function CaptainSetupScreen() {
               </Text>
 
               {/* Division Cards */}
-              <View className="space-y-2">
+              <View className="gap-2">
                 {SKILL_TIERS.map((tier) => {
                   const isSelected = skillLevel === tier.key;
                   return (
@@ -436,7 +434,7 @@ export default function CaptainSetupScreen() {
 
             {/* Section 5: Home Ground / Area */}
             <View className="mb-6">
-              <View className="flex-row items-center justify-between mb-1.5">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
                 <Text className="text-[#FFFFFF] text-xs font-bold tracking-wider uppercase">
                   HOME AREA & NEIGHBORHOOD
                 </Text>
@@ -526,10 +524,10 @@ export default function CaptainSetupScreen() {
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-[#141518]/25 border border-white/[0.08] p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl bg-[#141518] border border-white/[0.08] p-5 shadow-2xl"
           >
             {/* Modal Header */}
-            <View className="flex-row items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
               <View>
                 <Text className="text-[#E85D26] text-[10px] font-black uppercase tracking-widest">
                   LOCATION
@@ -548,7 +546,7 @@ export default function CaptainSetupScreen() {
             </View>
 
             {/* List of Preset Areas */}
-            <View className="space-y-2">
+            <View className="gap-2">
               {PRESET_AREAS.map((item) => {
                 const isSelected = area === item;
                 return (

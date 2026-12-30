@@ -1,3 +1,6 @@
+import { realPhone } from "../../utils/realPhone";
+import { FormModal } from "../../components/ui/FormModal";
+import { fullDate } from "../../utils/pakistanTime";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useMemo, useCallback } from "react";
@@ -127,7 +130,7 @@ export default function HubVerificationScreen() {
             accounts cannot access platform verification queues.
           </Text>
 
-          <View className="w-full mt-6 space-y-3">
+          <View className="w-full mt-6 gap-3">
             <PrimaryButton
               title="RETURN TO DISCOVER"
               variant="primary"
@@ -241,7 +244,7 @@ export default function HubVerificationScreen() {
                   Facility Approval Desk
                 </Text>
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   className="text-[#FFFFFF] text-base font-black uppercase tracking-tight"
                 >
                   Hub Submissions Audit
@@ -364,7 +367,7 @@ export default function HubVerificationScreen() {
 
         {/* FILTER CHIPS */}
         <View className="px-4 mt-4">
-          <View className="flex-row space-x-1.5 bg-[#141518]/25 p-1 rounded-xl border border-white/[0.08]">
+          <View className="flex-row gap-1.5 bg-[#141518]/25 p-1 rounded-xl border border-white/[0.08]">
             {(
               [
                 { id: "PENDING", label: `Pending (${pendingCount})` },
@@ -400,7 +403,7 @@ export default function HubVerificationScreen() {
 
         {/* SUBMISSION LISTING SECTION */}
         <View className="px-4 mt-4">
-          <View className="flex-row items-center justify-between mb-2.5">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2.5">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
               Verification Submissions
             </Text>
@@ -519,7 +522,7 @@ export default function HubVerificationScreen() {
                   </View>
 
                   {/* Optional Contact Number */}
-                  {sub.contactNumber ? (
+                  {realPhone(sub.contactNumber) ? (
                     <View className="flex-row items-center mb-2">
                       <Ionicons name="call-outline" size={13} color="#A0A5AD" />
                       <Text className="text-[#A0A5AD] text-xs font-mono ml-1.5">
@@ -541,14 +544,14 @@ export default function HubVerificationScreen() {
                   ) : null}
 
                   {/* Timestamp & Metadata Footer */}
-                  <View className="flex-row items-center justify-between pt-2 border-t border-white/[0.08]">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between pt-2 border-t border-white/[0.08]">
                     <Text className="text-[#5C616A] text-[10px] font-mono">
                       REF: {sub.id.substring(0, 8).toUpperCase()}
                     </Text>
                     <Text className="text-[#5C616A] text-[10px] font-mono">
                       SUBMITTED:{" "}
                       {sub.submittedAt
-                        ? new Date(sub.submittedAt).toLocaleDateString()
+                        ? fullDate(sub.submittedAt)
                         : "RECENT"}
                     </Text>
                   </View>
@@ -603,7 +606,7 @@ export default function HubVerificationScreen() {
                       </Pressable>
                     </View>
                   ) : (
-                    <View className="flex-row items-center justify-between mt-3 pt-2 border-t border-white/[0.08]">
+                    <View className="flex-row flex-wrap gap-2 items-center justify-between mt-3 pt-2 border-t border-white/[0.08]">
                       <View className="flex-row items-center">
                         <Ionicons
                           name={
@@ -642,25 +645,15 @@ export default function HubVerificationScreen() {
         </View>
       </ThemedScroll>
 
-      {/* One native window: switch between inspection and confirmation inside it. */}
-      {(confirmModal || inspectSubmission) ? (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => {
-            if (processingId) return;
-            if (confirmModal) {
-              setConfirmModal(null);
-              setAdminNoteInput("");
-            } else {
-              setInspectSubmission(null);
-            }
-          }}
-        >
-          {confirmModal ? (
-            <View className="flex-1 bg-[#0C0D0E]/85 items-center justify-center p-5">
-              <View className="w-full max-w-[340px] bg-[#141518]/25 rounded-2xl p-6 border border-white/[0.08] shadow-2xl">
+      {/* The confirmation has a text field, so it is drawn on the page and replaces the inspection window. */}
+      <FormModal
+        visible={!!confirmModal}
+        onClose={() => {
+          if (processingId) return;
+          setConfirmModal(null);
+          setAdminNoteInput("");
+        }}
+      >
                 {confirmModal ? (
                   <>
                     <View
@@ -746,7 +739,7 @@ export default function HubVerificationScreen() {
                         {decisionError}
                       </Text>
                     ) : null}
-                    <View className="space-y-2 mt-1">
+                    <View className="gap-2 mt-1">
                       <PrimaryButton
                         title={
                           processingId
@@ -778,11 +771,18 @@ export default function HubVerificationScreen() {
                     </View>
                   </>
                 ) : null}
-              </View>
-            </View>
-          ) : (
+      </FormModal>
+      {inspectSubmission && !confirmModal ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => {
+            if (!processingId) setInspectSubmission(null);
+          }}
+        >
             <View className="flex-1 bg-[#0C0D0E]/85 justify-end">
-              <View className="bg-[#141518]/25 rounded-t-3xl p-6 border-t border-white/[0.08] "
+              <View className="bg-[#141518] rounded-t-3xl p-6 border-t border-white/[0.08] "
                 style={{ height: "85%" }}>
                 {inspectSubmission ? (
                   <ThemedScroll kind="form" style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -804,7 +804,7 @@ export default function HubVerificationScreen() {
                     </View>
 
                     {/* Fields Table */}
-                    <View className="mt-4 bg-[#1B1D22] rounded-2xl border border-white/[0.08] p-4 space-y-3">
+                    <View className="mt-4 bg-[#1B1D22] rounded-2xl border border-white/[0.08] p-4 gap-3">
                       <View>
                         <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">
                           Hub Identifier
@@ -821,7 +821,7 @@ export default function HubVerificationScreen() {
                         <Text className="text-[#FFFFFF] text-xs font-mono mt-0.5">
                           {inspectSubmission.hubOwnerId}
                         </Text>
-                        {inspectSubmission.contactNumber ? (
+                        {realPhone(inspectSubmission.contactNumber) ? (
                           <Text className="text-[#A0A5AD] text-xs font-mono mt-0.5">
                             TEL: {inspectSubmission.contactNumber}
                           </Text>
@@ -927,7 +927,6 @@ export default function HubVerificationScreen() {
                 ) : null}
               </View>
             </View>
-          )}
         </Modal>
       ) : null}
     </ThemedScreen>

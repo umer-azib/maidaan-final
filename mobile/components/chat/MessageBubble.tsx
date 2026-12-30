@@ -1,3 +1,4 @@
+import { clockTime } from "../../utils/pakistanTime";
 import React from "react";
 import { View, Text, Pressable, ActivityIndicator } from "../theme/Primitives";
 import { Ionicons } from "../theme/Icons";
@@ -15,16 +16,6 @@ interface MessageBubbleProps {
   onRetry?: (message: OptimisticChatMessage) => void;
 }
 
-const formatBubbleTime = (dateStr?: string): string => {
-  if (!dateStr) return "";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return "";
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return "";
-  }
-};
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
@@ -103,14 +94,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         </Text>
 
         {/* Footer: Time + Status indicator */}
-        <View className="flex-row items-center justify-end mt-1 space-x-1">
+        <View className="flex-row items-center justify-end mt-1 gap-1">
           <Text
             style={{ color: isOutgoing ? "rgba(12, 13, 14, 0.7)" : "#5C616A" }}
             className={`text-[10px] font-bold ${
               isOutgoing ? "text-[#0C0D0E]/70" : "text-[#5C616A]"
             }`}
           >
-            {formatBubbleTime(message.createdAt)}
+            {clockTime(message.createdAt)}
           </Text>
 
           {isOutgoing && (

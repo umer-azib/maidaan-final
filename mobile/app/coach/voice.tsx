@@ -420,7 +420,7 @@ export default function VoiceCoachScreen() {
   return (
     <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
       {/* Top Header Row (Phone 3 Benchmark) */}
-      <View className="px-5 py-3 flex-row items-center justify-between z-20">
+      <View className="px-5 py-3 flex-row flex-wrap gap-2 items-center justify-between z-20">
         <Pressable
           onPress={() => {
             if (router.canGoBack()) {
@@ -553,7 +553,7 @@ export default function VoiceCoachScreen() {
 
         {/* BENCHMARK ELEMENT: Translucent Transcript Panel (Phone 3) */}
         <View className="bg-[#141518]/90 border border-white/[0.08] rounded-2xl p-5 my-3 shadow-md">
-          <View className="flex-row items-center justify-between mb-2">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
             <Text
               style={{ color: "#A0A5AD" }}
               className="text-[#A0A5AD] text-xs font-bold uppercase tracking-wider"
@@ -669,7 +669,7 @@ export default function VoiceCoachScreen() {
           >
             Select Sport Discipline
           </Text>
-          <View className="flex-row space-x-2">
+          <View className="flex-row gap-2">
             {(
               ["cricket", "badminton", "padel", "football"] as CoachSport[]
             ).map((sport) => {

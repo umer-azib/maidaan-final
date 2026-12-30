@@ -627,6 +627,8 @@ function CaptainWorkspace({
                   left: 16,
                   right: 16,
                   flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 8,
                   alignItems: "center",
                   justifyContent: "space-between",
                 }}
@@ -725,11 +727,13 @@ function CaptainWorkspace({
                 borderTopWidth: 1,
                 borderTopColor: "rgba(255,255,255,0.06)",
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 alignItems: "center",
                 justifyContent: "space-between",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}>
                 <Ionicons name="location-sharp" size={13} color="#E85D26" />
                 <Text
                   numberOfLines={1}
@@ -773,11 +777,13 @@ function CaptainWorkspace({
                 borderTopWidth: 1,
                 borderTopColor: "rgba(255,255,255,0.06)",
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 alignItems: "center",
                 justifyContent: "space-between",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}>
                 <Ionicons name="people-outline" size={15} color="#E85D26" />
                 <Text
                   style={{
@@ -847,13 +853,15 @@ function CaptainWorkspace({
               <View
                 style={{
                   flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 8,
                   alignItems: "center",
                   justifyContent: "space-between",
                   marginBottom: 12,
                 }}
               >
                 <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                  style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, maxWidth: "100%" }}
                 >
                   <ArenaBadge
                     label="FEATURED FIXTURE"
@@ -882,9 +890,10 @@ function CaptainWorkspace({
               <View
                 style={{
                   flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 8,
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 12,
                 }}
               >
                 <View style={{ flex: 1 }}>
@@ -921,6 +930,7 @@ function CaptainWorkspace({
                         fontSize: 12,
                         fontWeight: "500",
                         marginLeft: 4,
+                        flexShrink: 1,
                       }}
                     >
                       {placeLabel(featuredMatch.groundName, featuredMatch.area)}
@@ -1002,6 +1012,8 @@ function CaptainWorkspace({
               paddingHorizontal: 18,
               paddingVertical: 12,
               flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 8,
               alignItems: "center",
               justifyContent: "space-between",
               shadowColor: "#E85D26",
@@ -1076,6 +1088,8 @@ function CaptainWorkspace({
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 alignItems: "center",
                 justifyContent: "space-between",
                 marginBottom: 8,
@@ -1125,6 +1139,8 @@ function CaptainWorkspace({
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 alignItems: "center",
                 justifyContent: "space-between",
                 paddingTop: 10,
@@ -1162,6 +1178,8 @@ function CaptainWorkspace({
               borderColor: "rgba(255,255,255,0.08)",
               marginTop: 10,
               flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 8,
               alignItems: "center",
               justifyContent: "space-between",
             }}
@@ -1238,7 +1256,8 @@ function CaptainWorkspace({
                 flex: 1,
                 backgroundColor: "rgba(20,21,24,.24)",
                 borderRadius: 18,
-                padding: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 10,
                 borderWidth: 1,
                 borderColor: "rgba(255,255,255,0.08)",
               }}
@@ -1284,7 +1303,8 @@ function CaptainWorkspace({
                 flex: 1,
                 backgroundColor: "rgba(20,21,24,.24)",
                 borderRadius: 18,
-                padding: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 10,
                 borderWidth: 1,
                 borderColor: "rgba(255,255,255,0.08)",
               }}
@@ -1330,7 +1350,8 @@ function CaptainWorkspace({
                 flex: 1,
                 backgroundColor: "rgba(20,21,24,.24)",
                 borderRadius: 18,
-                padding: 14,
+                paddingVertical: 14,
+                paddingHorizontal: 10,
                 borderWidth: 1,
                 borderColor: "rgba(255,255,255,0.08)",
               }}
@@ -1377,6 +1398,8 @@ function CaptainWorkspace({
           <View
             style={{
               flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 8,
               alignItems: "center",
               justifyContent: "space-between",
               marginBottom: 12,
@@ -1727,6 +1750,8 @@ function CaptainWorkspace({
                     <View
                       style={{
                         flexDirection: "row",
+                        flexWrap: "wrap",
+                        gap: 8,
                         alignItems: "center",
                         justifyContent: "space-between",
                         marginBottom: 10,
@@ -1811,6 +1836,8 @@ function CaptainWorkspace({
                       borderTopWidth: 1,
                       borderTopColor: "rgba(255,255,255,0.06)",
                       flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 8,
                       alignItems: "center",
                       justifyContent: "space-between",
                     }}
@@ -1819,6 +1846,8 @@ function CaptainWorkspace({
                       <View
                         style={{
                           flexDirection: "row",
+                          flexWrap: "wrap",
+                          gap: 8,
                           alignItems: "center",
                           justifyContent: "space-between",
                           marginBottom: 6,
@@ -1952,7 +1981,7 @@ function CaptainWorkspace({
       </ThemedScroll>
 
       {/* RECRUITMENT CONTROL MODAL */}
-      <Modal visible={!!recruitingFixture} transparent animationType="fade">
+      <Modal visible={!!recruitingFixture} transparent animationType="fade" onRequestClose={() => setRecruitingFixture(null)}>
         <View
           style={{
             flex: 1,
@@ -1965,7 +1994,7 @@ function CaptainWorkspace({
           <View
             style={{
               width: "100%",
-              backgroundColor: "rgba(20,21,24,.24)",
+              backgroundColor: "#141518",
               borderRadius: 24,
               padding: 24,
               borderWidth: 1,
@@ -1975,6 +2004,8 @@ function CaptainWorkspace({
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
                 alignItems: "center",
                 justifyContent: "space-between",
               }}

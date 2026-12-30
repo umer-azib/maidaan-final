@@ -1,3 +1,4 @@
+import { matchWhen } from '../../utils/matchTime.js';
 import { AgentState, AgentUpdate } from '../state.js';
 import { searchMatchesTool } from '../tools/searchMatchesTool.js';
 import { MATCHMAKING_SYSTEM_PROMPT } from '../prompts/matchmaking.js';
@@ -58,7 +59,7 @@ export async function matchmakingNode(state: AgentState): Promise<AgentUpdate> {
     try {
       const prompt = `User Request: "${message}"
 Live Database Matches Found (${totalFound}):
-${JSON.stringify(matches, null, 2)}
+${JSON.stringify(matches.map(({ date, startTime, ...match }) => ({ ...match, when: matchWhen(date, startTime) })), null, 2)}
 
 Provide an encouraging athletic summary of the best options found. Mention their sport, date/time, venue/area, open slots, and entry contribution. Remind the player they can view and join these fixtures directly in the Discover tab.`;
 
@@ -82,7 +83,7 @@ Provide an encouraging athletic summary of the best options found. Mention their
   const topMatches = matches.slice(0, 3);
   const matchLines = topMatches.map(
     (m, i) =>
-      `${i + 1}. **${m.title}** (${m.sport.toUpperCase()})\n   📍 ${m.venueName}, ${m.area}\n   📅 ${m.date} at ${m.startTime}\n   👥 ${m.openSlots} open slot${m.openSlots > 1 ? 's' : ''} left | Fee: ${m.contributionPerPlayer ? 'PKR ' + m.contributionPerPlayer : 'Free'}`
+      `${i + 1}. **${m.title}** (${m.sport.toUpperCase()})\n   📍 ${m.venueName}, ${m.area}\n   📅 ${matchWhen(m.date, m.startTime)}\n   👥 ${m.openSlots} open slot${m.openSlots > 1 ? 's' : ''} left | Fee: ${m.contributionPerPlayer ? 'PKR ' + m.contributionPerPlayer : 'Free'}`
   );
 
   const fallbackText = `Found ${totalFound} matching fixture${totalFound > 1 ? 's' : ''}:\n\n${matchLines.join('\n\n')}\n\nYou can view the full squad and join directly from the Discover tab.${joinGuidance}`;

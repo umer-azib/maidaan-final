@@ -55,14 +55,14 @@ export const WeatherDecisionPill: React.FC<WeatherDecisionPillProps> = ({
       accessibilityLabel={`Weather condition advisory: ${config.label}${
         temperatureC !== undefined ? `, ${temperatureC} degrees Celsius` : ''
       }`}
-      className={`flex-row items-center border rounded-full ${
+      className={`flex-row items-center border rounded-full max-w-full ${
         compact ? 'px-2 py-0.5' : 'px-3 py-1'
       } ${config.bg} ${className}`}
     >
       <Ionicons name={config.icon} size={compact ? 11 : 13} color={config.iconColor} />
       <Text
         style={{ color: config.iconColor }}
-        className={`font-bold tracking-wider uppercase ml-1.5 ${
+        className={`font-bold tracking-wider uppercase ml-1.5 shrink ${
           compact ? 'text-[9px]' : 'text-[11px]'
         } ${config.text}`}
       >

@@ -16,7 +16,7 @@ export const CaptainRequestCard: React.FC<CaptainRequestCardProps> = ({
   if (!requests || requests.length === 0) return null;
 
   return (
-    <View className={`w-full mt-2.5 space-y-2.5 ${className}`}>
+    <View className={`w-full mt-2.5 gap-2.5 ${className}`}>
       {requests.slice(0, 3).map((req) => {
         return (
           <View
@@ -73,7 +73,7 @@ export const CaptainRequestCard: React.FC<CaptainRequestCardProps> = ({
             ) : null}
 
             {/* Quick Action Hint */}
-            <View className="pt-2 border-t border-white/[0.06] flex-row items-center justify-between">
+            <View className="pt-2 border-t border-white/[0.06] flex-row flex-wrap gap-2 items-center justify-between">
               <Text className="text-[#5C616A] text-[11px] font-normal">
                 Reply "Accept {req.playerName}" to approve
               </Text>

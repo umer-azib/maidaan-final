@@ -79,11 +79,11 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
       {loading ? (
         <ActivityIndicator color={indicatorColor} />
       ) : (
-        <View className="flex-row items-center justify-center">
+        <View className="flex-row items-center justify-center max-w-full">
           {icon && <View className="mr-2">{icon}</View>}
           <Text
             style={{ color: variant === 'ghost' ? '#A0A5AD' : '#FFFFFF' }}
-            className={`${textSizeStyle} tracking-wider uppercase ${textStyle}`}
+            className={`${textSizeStyle} shrink text-center tracking-wider uppercase ${textStyle}`}
           >
             {title}
           </Text>

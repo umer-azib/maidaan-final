@@ -38,8 +38,8 @@ export function ReserveSlot({ venue, picked: { court, slot }, onClose, onChanged
     router.push({
       pathname: "/captain/create-match",
       params: {
-        courtId: court.id, startsAt: slot.startsAt, price: String(slot.price), sport: court.sport,
-        venueName: venue.name, courtName: court.name, location: venue.location,
+        courtId: court.id, startsAt: slot.startsAt, endsAt: slot.endsAt, price: String(slot.price), sport: court.sport,
+        venueName: venue.name, courtName: court.name, location: venue.location, area: venue.areaLabel ?? "",
       },
     });
 

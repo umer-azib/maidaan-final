@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   View,
   Text,
+  KeyboardAvoidingView,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -17,10 +18,13 @@ import { NotificationBell } from "../../components/notifications/NotificationBel
 import { VenueBrowseCard } from "../../components/venues/VenueBrowseCard";
 import { SkeletonCard } from "../../components/ui/SkeletonCard";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { FormInput } from "../../components/ui/FormInput";
 import { SearchBar } from "../../components/ui/SearchBar";
 import { MonthPicker } from "../../components/venues/MonthPicker";
-import { Card, Choices } from "../../components/venues/VenueUI";
+import { Card, Choices, styles as venueStyles } from "../../components/venues/VenueUI";
+import { DemoNote } from "../../components/venues/DemoNote";
+import { locationService } from "../../services/locationService";
+import { venueService } from "../../services/venueService";
+import type { Venue } from "../../types/venue";
 import { addDays, dayLabel, pakistanToday } from "../../utils/venueCalendar";
 import { MatchSlotItem } from "../../constants/matches";
 import type { SkillLevel, Sport } from "../../types";
@@ -65,11 +69,11 @@ const getSportIcon = (
 interface ExtraFilters {
   date: string | null;
   skill: string;
-  area: string;
+  areas: string[];
   spots: string;
 }
 const ANY = "Any";
-const NO_FILTERS: ExtraFilters = { date: null, skill: ANY, area: "", spots: ANY };
+const NO_FILTERS: ExtraFilters = { date: null, skill: ANY, areas: [], spots: ANY };
 
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
@@ -78,31 +82,43 @@ export default function DiscoverScreen() {
   const [search, setSearch] = useState("");
   const [extra, setExtra] = useState<ExtraFilters>(NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  const extraCount = [extra.date, extra.skill !== ANY, extra.area.trim(), extra.spots !== ANY].filter(Boolean).length;
-  const isFiltered = Boolean(search.trim()) || extraCount > 0 || activeSport !== "ALL";
+  const [areaOptions, setAreaOptions] = useState<string[]>([]);
+  const toggleArea = (area: string) =>
+    setExtra((e) => ({ ...e, areas: e.areas.includes(area) ? e.areas.filter((a) => a !== area) : [...e.areas, area] }));
+  // Every active filter, with the change that removes it.
+  const active: { label: string; remove: () => void }[] = [
+    ...(activeSport === "ALL" ? [] : [{ label: SPORT_FILTERS.find((s) => s.key === activeSport)!.label, remove: () => setActiveSport("ALL") }]),
+    ...extra.areas.map((area) => ({ label: area, remove: () => toggleArea(area) })),
+    ...(extra.date ? [{ label: dayLabel(extra.date), remove: () => setExtra((e) => ({ ...e, date: null })) }] : []),
+    ...(extra.skill === ANY ? [] : [{ label: extra.skill, remove: () => setExtra((e) => ({ ...e, skill: ANY })) }]),
+    ...(extra.spots === ANY ? [] : [{ label: `${extra.spots} spots`, remove: () => setExtra((e) => ({ ...e, spots: ANY })) }]),
+  ];
+  const extraCount = active.length - (activeSport === "ALL" ? 0 : 1);
+  const isFiltered = Boolean(search.trim()) || active.length > 0;
   const clearAll = () => {
     setSearch("");
     setExtra(NO_FILTERS);
     setActiveSport("ALL");
   };
   // Typing waits a moment before it asks the server.
-  const [typed, setTyped] = useState({ search: "", area: "" });
+  const [typed, setTyped] = useState("");
   React.useEffect(() => {
-    const timer = setTimeout(() => setTyped({ search: search.trim(), area: extra.area.trim() }), 300);
+    const timer = setTimeout(() => setTyped(search.trim()), 300);
     return () => clearTimeout(timer);
-  }, [search, extra.area]);
+  }, [search]);
   const filters = React.useMemo<MatchFilters>(
     () => ({
-      search: typed.search || undefined,
-      area: typed.area || undefined,
+      search: typed || undefined,
+      areas: extra.areas,
       sport: activeSport === "ALL" ? undefined : (activeSport.toLowerCase() as Sport),
       date: extra.date ?? undefined,
       skillLevel: extra.skill === ANY ? undefined : (extra.skill.toLowerCase() as SkillLevel),
       minOpenSlots: extra.spots === ANY ? undefined : parseInt(extra.spots, 10),
     }),
-    [typed, activeSport, extra.date, extra.skill, extra.spots],
+    [typed, activeSport, extra.date, extra.skill, extra.spots, extra.areas],
   );
   const [matches, setMatches] = useState<MatchSlotItem[]>([]);
+  const [venues, setVenues] = useState<Venue[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherOutlook | null>(null);
@@ -137,10 +153,14 @@ export default function DiscoverScreen() {
         setIsLoading(true);
         setError(null);
       }
-      const data = await matchService.getMatches(filters);
+      const [data, nearby] = await Promise.all([
+        matchService.getMatches(filters),
+        filters.areas?.length ? venueService.inAreas(filters.sport, filters.areas) : [],
+      ]);
       // A slower answer for an earlier search must not replace this one.
       if (isMountedRef.current && order === latestLoad.current) {
         setMatches(data || []);
+        setVenues(nearby);
       }
     } catch (err: any) {
       if (isMountedRef.current && order === latestLoad.current) {
@@ -164,6 +184,12 @@ export default function DiscoverScreen() {
         isMountedRef.current = false;
       };
     }, [loadMatches]),
+  );
+  useFocusEffect(
+    React.useCallback(() => {
+      // Without the list the other filters still work.
+      locationService.areasInUse().then(setAreaOptions).catch(() => {});
+    }, []),
   );
   useFocusEffect(
     React.useCallback(() => {
@@ -193,6 +219,7 @@ export default function DiscoverScreen() {
 
   return (
     <ThemedScreen style={ui.page} edges={["top"]}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <ArtworkScrollView
         kind="discover"
         showsVerticalScrollIndicator={false}
@@ -267,7 +294,7 @@ export default function DiscoverScreen() {
               label="Search matches"
               placeholder="Sport, match, team, captain, venue or area"
             />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <View style={ui.chips}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showFilters }}
@@ -283,6 +310,22 @@ export default function DiscoverScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {active.length ? (
+              <View style={ui.chips}>
+                {active.map((filter) => (
+                  <Pressable
+                    key={filter.label}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove filter: ${filter.label}`}
+                    onPress={filter.remove}
+                    style={ui.activeFilter}
+                  >
+                    <Text style={[ui.filterText, { flexShrink: 1 }]}>{filter.label}</Text>
+                    <Ionicons name="close" size={14} color="#E85D26" />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             {showFilters ? (
               <Card>
                 <Text style={ui.filterText}>{extra.date ? dayLabel(extra.date) : "Any day"}</Text>
@@ -295,7 +338,24 @@ export default function DiscoverScreen() {
                 />
                 <Choices label="Skill level" options={[ANY, "Beginner", "Intermediate", "Advanced"]} value={extra.skill} onChange={(skill) => setExtra((e) => ({ ...e, skill }))} />
                 <Choices label="Open spots" options={[ANY, "1 or more", "2 or more", "4 or more"]} value={extra.spots} onChange={(spots) => setExtra((e) => ({ ...e, spots }))} />
-                <FormInput label="Area" value={extra.area} placeholder="Gulberg, DHA, Johar Town" onChangeText={(area) => setExtra((e) => ({ ...e, area }))} />
+                <Text style={venueStyles.label}>Area (choose one or more)</Text>
+                <View style={ui.chips}>
+                  {[...new Set([...areaOptions, ...extra.areas])].map((area) => {
+                    const chosen = extra.areas.includes(area);
+                    return (
+                      <Pressable
+                        key={area}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: chosen }}
+                        accessibilityLabel={`Area: ${area}`}
+                        onPress={() => toggleArea(area)}
+                        style={[ui.filter, chosen && ui.selected]}
+                      >
+                        <Text style={[ui.filterText, chosen && { color: "#0C0D0E" }]}>{area}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </Card>
             ) : null}
             <ScrollView
@@ -340,7 +400,9 @@ export default function DiscoverScreen() {
               <EmptyState
                 title={isFiltered ? "No Matches Found" : "No Upcoming Matches"}
                 description={
-                  isFiltered
+                  venues.length
+                    ? "No upcoming match fits these filters. Pick a venue below to book a slot or start your own match there."
+                    : isFiltered
                     ? "No upcoming match fits this search. Try fewer words or another day, or create the match yourself."
                     : "No captain has scheduled a match yet. New matches appear here as soon as they are created."
                 }
@@ -369,6 +431,28 @@ export default function DiscoverScreen() {
                 />
               ))
             )}
+            {venues.length && !error ? (
+              <>
+                <Text style={ui.heading}>{extra.areas.length > 1 ? "Venues in these areas" : "Venues in this area"}</Text>
+                {venues.map((venue) => (
+                  <Pressable
+                    key={venue.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open venue ${venue.name}`}
+                    onPress={() => router.push(`/hubs/${venue.id}`)}
+                  >
+                    <Card>
+                      <Text style={venueStyles.heading}>{venue.name}</Text>
+                      <Text style={venueStyles.text}>{venue.location}</Text>
+                      <Text style={venueStyles.text}>
+                        {venue.sports.join(" · ")} · {venue.spaces.length} {venue.spaces.length === 1 ? "court" : "courts"}
+                      </Text>
+                      <DemoNote show={venue.demoListing} />
+                    </Card>
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
           </View>
           <View style={{ width: wide ? 310 : "100%", gap: 16 }}>
             <Text style={ui.heading}>Your next court</Text>
@@ -397,6 +481,7 @@ export default function DiscoverScreen() {
           </View>
         </View>
       </ArtworkScrollView>
+      </KeyboardAvoidingView>
     </ThemedScreen>
   );
 }
@@ -406,9 +491,10 @@ const ui = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
-  location: { flexDirection: "row", alignItems: "center", gap: 6 },
-  locationText: { color: "#FFF", fontSize: 12, fontWeight: "700" },
+  location: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  locationText: { flexShrink: 1, color: "#FFF", fontSize: 12, fontWeight: "700" },
   actions: { flexDirection: "row", gap: 8 },
   round: {
     width: 40,
@@ -427,6 +513,7 @@ const ui = StyleSheet.create({
     gap: 8,
   },
   heading: {
+    flexShrink: 1,
     fontSize: 20,
     color: "#FFF",
     fontWeight: "800",
@@ -440,6 +527,19 @@ const ui = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,.2)",
     backgroundColor: "rgba(20,21,24,.35)",
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  activeFilter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: "100%",
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#E85D26",
+    backgroundColor: "rgba(232,93,38,.12)",
   },
   selected: { backgroundColor: "#E85D26", borderColor: "#E85D26" },
   filterText: { color: "#E2E3E6", fontSize: 12, fontWeight: "700" },

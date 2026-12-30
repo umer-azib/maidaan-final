@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "../theme/Primitives";
+import { formatMatchDate, formatMatchTime } from "../../utils/matchSchedule";
 import { Ionicons } from "../theme/Icons";
 import {
   CaptainActionSummary,
@@ -192,7 +193,7 @@ export const CaptainConfirmationCard: React.FC<
       className={`w-full mt-3 p-4 rounded-xl bg-[#141518]/25 border-2 border-[#E85D26]/40 shadow-lg ${className}`}
     >
       {/* Header with Action Type */}
-      <View className="flex-row items-center justify-between mb-3 pb-2.5 border-b border-white/[0.08]">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/[0.08]">
         <View className="flex-row items-center">
           <View className="w-2 h-2 rounded-full bg-[#E85D26] mr-2" />
           <Text className="text-[#E85D26] text-xs font-black uppercase tracking-wider">
@@ -213,7 +214,7 @@ export const CaptainConfirmationCard: React.FC<
 
       {/* Details by Type */}
       {type === "CREATE_MATCH" ? (
-        <View className="space-y-1.5 mb-3 bg-[#141518]/25 p-3 rounded-lg border border-white/[0.06]">
+        <View className="gap-1.5 mb-3 bg-[#141518]/25 p-3 rounded-lg border border-white/[0.06]">
           <Text className="text-white text-sm font-bold">
             {summary.title || "Match Title"}
           </Text>
@@ -233,7 +234,7 @@ export const CaptainConfirmationCard: React.FC<
                 Date:
               </Text>
               <Text className="text-[#A0A5AD] text-xs">
-                {summary.date || "Today"}
+                {formatMatchDate(summary.date) || "Today"}
               </Text>
             </View>
 
@@ -242,7 +243,7 @@ export const CaptainConfirmationCard: React.FC<
                 Time:
               </Text>
               <Text className="text-[#A0A5AD] text-xs">
-                {summary.time || "TBD"}
+                {formatMatchTime(summary.startTime ?? summary.time) || "TBD"}
               </Text>
             </View>
 
@@ -250,7 +251,7 @@ export const CaptainConfirmationCard: React.FC<
               <Text className="text-[#5C616A] text-xs font-semibold mr-1">
                 Venue:
               </Text>
-              <Text className="text-[#A0A5AD] text-xs">
+              <Text className="text-[#A0A5AD] text-xs shrink">
                 {summary.venue || summary.area || "Lahore"}
               </Text>
             </View>
@@ -275,9 +276,9 @@ export const CaptainConfirmationCard: React.FC<
           </View>
         </View>
       ) : (
-        <View className="space-y-1.5 mb-3 bg-[#141518]/25 p-3 rounded-lg border border-white/[0.06]">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-white text-sm font-bold">
+        <View className="gap-1.5 mb-3 bg-[#141518]/25 p-3 rounded-lg border border-white/[0.06]">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className="text-white text-sm font-bold shrink">
               {summary.player || "Player"}
             </Text>
             <View

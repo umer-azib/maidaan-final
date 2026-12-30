@@ -1,3 +1,4 @@
+import { fullDate } from "../utils/pakistanTime";
 import { ArtworkScrollView as ThemedScroll } from "../components/ui/Artwork";
 import { ThemedScreen } from "../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
@@ -47,7 +48,7 @@ const formatTimestamp = (dateStr: string): string => {
     const days = Math.floor(hours / 24);
     if (days === 1) return "YESTERDAY";
     if (days < 7) return `${days} DAYS AGO`;
-    return new Date(dateStr).toLocaleDateString();
+    return fullDate(dateStr);
   } catch {
     return dateStr;
   }
@@ -244,7 +245,7 @@ export default function NotificationsScreen() {
 
       {/* Control Strip: Activity Category Filters */}
       <View className="px-4 py-3 bg-[#0C0D0E] border-b border-white/[0.08]">
-        <View className="flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <View className="flex-col items-start gap-3 sm:flex-row flex-wrap sm:items-center sm:justify-between">
           <View className="flex-row flex-wrap gap-1.5">
             {(
               [
@@ -374,7 +375,7 @@ export default function NotificationsScreen() {
             </View>
           ) : (
             /* Notice Slips List */
-            <View className="px-4 pt-4 space-y-2.5">
+            <View className="px-4 pt-4 gap-2.5">
               {filteredNotifications.map((notif) => {
                 const isActionable = notificationRoute(notif) !== "/notifications";
 
@@ -391,7 +392,7 @@ export default function NotificationsScreen() {
                     }`}
                   >
                     {/* Top Header Row: Category Kicker + Timestamp + Unread Indicator */}
-                    <View className="flex-row items-center justify-between mb-2">
+                    <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                       <View className="flex-row items-center">
                         <View className="mr-2">
                           {getNotificationIcon(notif.type)}
@@ -412,7 +413,7 @@ export default function NotificationsScreen() {
                     </View>
 
                     {/* Notice Title */}
-                    <View className="flex-row items-center justify-between">
+                    <View className="flex-row flex-wrap gap-2 items-center justify-between">
                       <Text
                         className={`text-sm font-bold uppercase tracking-tight ${
                           notif.isRead ? "text-[#A0A5AD]" : "text-[#FFFFFF]"
@@ -447,7 +448,7 @@ export default function NotificationsScreen() {
 
                     {/* Action Link Footer (Only If Actionable) */}
                     {isActionable && (
-                      <View className="flex-row items-center justify-between mt-3 pt-2 border-t border-white/[0.08]">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mt-3 pt-2 border-t border-white/[0.08]">
                         <Text className="text-[#E85D26] text-[11px] font-bold uppercase tracking-wider">
                           {notif.type === "JOIN_REQUEST_RECEIVED"
                             ? "REVIEW REQUEST →"

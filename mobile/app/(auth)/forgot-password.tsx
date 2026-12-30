@@ -6,7 +6,6 @@ import {
   Text,
   Pressable,
   KeyboardAvoidingView,
-  Platform,
 } from "../../components/theme/Primitives";
 
 import { router } from "expo-router";
@@ -82,7 +81,6 @@ export default function ForgotPasswordScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ThemedScroll

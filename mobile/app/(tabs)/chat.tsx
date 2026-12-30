@@ -1,3 +1,4 @@
+import { timeOrDate } from "../../utils/pakistanTime";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
 import {
@@ -22,23 +23,6 @@ import { ConnectionBanner } from "../../components/chat/ConnectionBanner";
 
 type ChannelFilter = "ALL" | "DIRECT" | "SQUADS";
 
-const formatTime = (dateStr?: string | null): string => {
-  if (!dateStr) return "";
-  try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return dateStr;
-    const now = new Date();
-    if (date.toDateString() === now.toDateString()) {
-      return date.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    }
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
-  } catch {
-    return dateStr;
-  }
-};
 
 export default function ChatScreen() {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
@@ -157,8 +141,8 @@ export default function ChatScreen() {
 
       {/* Channel Filters Strip */}
       <View className="px-4 py-3 bg-[#0C0D0E] border-b border-white/[0.08]">
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row space-x-1.5">
+        <View className="flex-row flex-wrap gap-2 items-center justify-between">
+          <View className="flex-row flex-wrap gap-1.5 max-w-full">
             {(
               [
                 { key: "ALL", label: "All Channels" },
@@ -313,7 +297,7 @@ export default function ChatScreen() {
                   <View className="flex-1">
                     {/* Top Header: Channel Tag + Timestamp */}
                     <View className="flex-row items-center justify-between mb-1">
-                      <View className="flex-row items-center space-x-1.5 flex-1 mr-2">
+                      <View className="flex-row items-center gap-1.5 flex-1 mr-2">
                         <ArenaBadge
                           label={isDirect ? "DIRECT" : "MATCH SQUAD"}
                           variant={isDirect ? "stone" : "olive"}
@@ -322,7 +306,7 @@ export default function ChatScreen() {
 
                       {item.lastMessageAt && (
                         <Text className="text-[#5C616A] text-[10px] font-bold uppercase tracking-wider">
-                          {formatTime(item.lastMessageAt)}
+                          {timeOrDate(item.lastMessageAt)}
                         </Text>
                       )}
                     </View>

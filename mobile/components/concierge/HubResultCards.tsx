@@ -3,6 +3,8 @@ import { View, Text } from "../theme/Primitives";
 import { router } from "expo-router";
 import { Ionicons } from "../theme/Icons";
 import { AgentHubData } from "../../services/agentService";
+import { realPhone } from "../../utils/realPhone";
+import { DemoNote } from "../venues/DemoNote";
 
 interface HubResultCardsProps {
   hubs: AgentHubData[];
@@ -16,9 +18,12 @@ export const HubResultCards: React.FC<HubResultCardsProps> = ({
   if (!hubs || hubs.length === 0) return null;
 
   return (
-    <View className={`w-full mt-2.5 space-y-2.5 ${className}`}>
+    <View className={`w-full mt-2.5 gap-2.5 ${className}`}>
       {hubs.slice(0, 3).map((hub, idx) => {
         const hubDisplayName = hub.name || hub.hubName || "Sports Hub";
+        const phone = realPhone(hub.contactNumber);
+        // Older saved answers have no demo mark, but still carry the made-up number.
+        const isSeeded = hub.demoListing || Boolean(hub.contactNumber && !phone);
         const hubId = hub.id || hub.userId || `hub-${idx}`;
 
         return (
@@ -29,18 +34,17 @@ export const HubResultCards: React.FC<HubResultCardsProps> = ({
             className="w-full p-3.5 rounded-xl bg-[#141518]/25 border border-white/[0.08]"
           >
             {/* Header: Name and Verified Badge */}
-            <View className="flex-row items-center justify-between mb-1.5">
-              <View className="flex-row items-center flex-1 mr-2">
+            <View className="flex-row flex-wrap items-center justify-between gap-2 mb-1.5">
+              <View className="flex-row items-center max-w-full">
                 <Ionicons name="business" size={16} color="#E85D26" />
                 <Text
-                  className="text-white text-sm font-bold tracking-tight ml-1.5 flex-1"
-                  numberOfLines={1}
+                  className="text-white text-sm font-bold tracking-tight ml-1.5 shrink"
                 >
                   {hubDisplayName}
                 </Text>
               </View>
 
-              {hub.isVerified ? (
+              {isSeeded ? null : hub.isVerified ? (
                 <View className="flex-row items-center px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/30">
                   <Ionicons name="shield-checkmark" size={11} color="#22C55E" />
                   <Text className="text-[#22C55E] text-[10px] font-bold uppercase tracking-wider ml-1">
@@ -57,20 +61,14 @@ export const HubResultCards: React.FC<HubResultCardsProps> = ({
             </View>
 
             {/* Location */}
-            <View className="flex-row items-center mb-2">
+            <View className="flex-row items-start mb-2">
               <Ionicons name="location-outline" size={13} color="#A0A5AD" />
-              <Text
-                className="text-[#A0A5AD] text-xs font-normal ml-1"
-                numberOfLines={1}
-              >
+              <Text className="text-[#A0A5AD] text-xs font-normal ml-1 flex-1">
                 {hub.location}
+                {hub.courtCount ? ` • ${hub.courtCount} Court${hub.courtCount === 1 ? "" : "s"}` : ""}
               </Text>
-              {hub.courtCount ? (
-                <Text className="text-[#5C616A] text-xs font-medium ml-1.5">
-                  • {hub.courtCount} Court{hub.courtCount === 1 ? "" : "s"}
-                </Text>
-              ) : null}
             </View>
+            {isSeeded ? <View className="mb-2"><DemoNote show /></View> : null}
 
             {/* Sports tags */}
             {hub.sports && hub.sports.length > 0 ? (
@@ -89,11 +87,9 @@ export const HubResultCards: React.FC<HubResultCardsProps> = ({
             ) : null}
 
             {/* Footer */}
-            <View className="pt-2 border-t border-white/[0.06] flex-row items-center justify-between">
+            <View className="pt-2 border-t border-white/[0.06] flex-row flex-wrap items-center justify-between gap-2">
               <Text className="text-[#5C616A] text-[11px] font-medium">
-                {hub.contactNumber
-                  ? `Contact: ${hub.contactNumber}`
-                  : "Partner Venue"}
+                {phone ? `Contact: ${phone}` : "Partner Venue"}
               </Text>
               <View className="flex-row items-center">
                 <Ionicons

@@ -1,5 +1,6 @@
 import { matchesSearch } from '../utils/search.js';
 import { isUpcomingMatch } from '../utils/matchTime.js';
+import { areaName, isInPlace } from '../config/locations.js';
 import crypto from 'crypto';
 import { supabaseAdmin, isServerSupabaseConfigured } from '../lib/supabase.js';
 import { isProduction, isTest, allowsMemoryStores } from '../config/runtime.js';
@@ -1305,6 +1306,7 @@ export const SupabaseRepo = {
     verifiedOnly?: boolean;
   }): Promise<HubOwnerProfileRecord[]> {
     const suspended = await this.suspendedIds();
+    const inArea = (hub: HubOwnerProfileRecord) => !filters?.area || isInPlace(hub, filters.area);
     if (!isProduction() && (isTest() || !isServerSupabaseConfigured)) {
       await this.seedInitialHubsIfEmpty();
     }
@@ -1320,9 +1322,6 @@ export const SupabaseRepo = {
       if (filters?.verifiedOnly) {
         query = query.eq('is_verified', true);
       }
-      if (filters?.area) {
-        query = query.ilike('location', `%${filters.area}%`);
-      }
       if (filters?.sport) {
         query = query.contains('sports', [filters.sport]);
       }
@@ -1331,7 +1330,7 @@ export const SupabaseRepo = {
       if (error) {
         throw new Error(error.message || 'Failed to retrieve hubs from Supabase database.');
       }
-      return ((data || []) as HubOwnerProfileRecord[]).filter(h => !suspended.has(venueOwnerId(h)));
+      return ((data || []) as HubOwnerProfileRecord[]).filter(h => !suspended.has(venueOwnerId(h)) && inArea(h));
     }
 
     const isTestMode = isInMemoryTestMode();
@@ -1348,9 +1347,6 @@ export const SupabaseRepo = {
       if (filters?.verifiedOnly) {
         query = query.eq('is_verified', true);
       }
-      if (filters?.area) {
-        query = query.ilike('location', `%${filters.area}%`);
-      }
       if (filters?.sport) {
         query = query.contains('sports', [filters.sport]);
       }
@@ -1359,17 +1355,14 @@ export const SupabaseRepo = {
       if (error) {
         throw new Error(error.message || 'Failed to retrieve hubs from Supabase database.');
       }
-      return ((data || []) as HubOwnerProfileRecord[]).filter(h => !suspended.has(venueOwnerId(h)));
+      return ((data || []) as HubOwnerProfileRecord[]).filter(h => !suspended.has(venueOwnerId(h)) && inArea(h));
     }
 
     let records = Array.from(memoryHubOwnerProfiles.values());
     if (filters?.verifiedOnly) {
       records = records.filter((h) => h.is_verified);
     }
-    if (filters?.area) {
-      const areaLower = filters.area.toLowerCase();
-      records = records.filter((h) => h.location.toLowerCase().includes(areaLower));
-    }
+    records = records.filter(inArea);
     if (filters?.sport) {
       records = records.filter((h) => h.sports.includes(filters.sport!));
     }
@@ -1518,11 +1511,15 @@ export const SupabaseRepo = {
     minOpenSlots?: number;
     /** Words from the sport, title, team, captain, venue or area. */
     search?: string;
+    /** Whole area names, any of them. */
+    areas?: string[];
   }): Promise<MatchOutput[]> {
     const search = (found: MatchOutput[]) =>
-      filters?.search
-        ? found.filter((m) => matchesSearch([m.sport, m.title, m.format, m.teamName, m.captainName, m.venueName, m.area], filters.search!))
-        : found;
+      found.filter(
+        (m) =>
+          (!filters?.search || matchesSearch([m.sport, m.title, m.format, m.teamName, m.captainName, m.venueName, m.area], filters.search)) &&
+          (!filters?.areas?.length || filters.areas.includes(areaName(m.area))),
+      );
     const isTestMode = isInMemoryTestMode();
     if (!isTestMode && !isServerSupabaseConfigured) {
       throw new Error('Supabase live configuration is required in non-test mode.');

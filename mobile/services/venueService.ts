@@ -24,6 +24,11 @@ export const venueService = {
       ),
     ).hubs;
   },
+  /** Approved venues with a court for the sport, in any of these areas. The screen shows its own loading state. */
+  async inAreas(sport = "", areas: string[] = []) {
+    const query = new URLSearchParams({ ...(sport ? { sport } : {}), ...(areas.length ? { areas: areas.join("|") } : {}) });
+    return responseData(await api.load<{ hubs: Venue[] }>(`/api/hubs?${query}`, true)).hubs;
+  },
   async details(id: string) {
     return responseData(
       await api.get<{ hub: Venue }>(`/api/hubs/${encodeURIComponent(id)}`),

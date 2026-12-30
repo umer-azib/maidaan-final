@@ -1,3 +1,4 @@
+import { realPhone } from "../../utils/realPhone";
 import { formatMatchDate } from "../../utils/matchSchedule";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import {
@@ -136,7 +137,7 @@ export default function ProfileScreen() {
     return (
       <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
         <AmbientGlowOverlay top={-40} right={-30} size={260} opacity={0.12} />
-        <View className="px-5 py-3 flex-row items-center justify-between border-b border-white/[0.08]">
+        <View className="px-5 py-3 flex-row flex-wrap gap-2 items-center justify-between border-b border-white/[0.08]">
           <Text
             style={{ color: "#FFFFFF" }}
             className="text-white text-base font-bold uppercase tracking-tight"
@@ -179,9 +180,9 @@ export default function ProfileScreen() {
                 >
                   {profileEmail || "Athlete"}
                 </Text>
-                {ownsVenues && hubOwnerProfile?.contactNumber ? (
+                {ownsVenues && realPhone(hubOwnerProfile?.contactNumber) ? (
                   <Text style={{ color: "#A0A5AD" }} className="text-xs mt-0.5">
-                    Venue owner, {hubOwnerProfile.contactNumber}
+                    Venue owner, {realPhone(hubOwnerProfile?.contactNumber)}
                   </Text>
                 ) : null}
               </View>
@@ -264,7 +265,7 @@ export default function ProfileScreen() {
   return (
     <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
       {/* Top Header Row with quick navigation actions */}
-      <View className="px-5 py-3 flex-row items-center justify-between border-b border-white/[0.08] z-20">
+      <View className="px-5 py-3 flex-row flex-wrap gap-2 items-center justify-between border-b border-white/[0.08] z-20">
         <Pressable
           onPress={() => {
             if (router.canGoBack()) {
@@ -416,7 +417,7 @@ export default function ProfileScreen() {
         {/* BENCHMARK PHONE 4 STAT FEATURE BLOCK (100% Honest Domain Data) */}
         <View className="px-5 mt-2">
           <View className="bg-[#141518]/25 rounded-2xl p-5 border border-white/[0.08] shadow-md">
-            <View className="flex-row items-center justify-between">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between">
               {/* Primary Circular Metric: Matches Played */}
               <View className="items-center justify-center mr-4">
                 <View className="w-24 h-24 rounded-full border-4 border-[#E85D26] bg-[#101214] items-center justify-center shadow-md shadow-[#E85D26]/30">
@@ -436,9 +437,9 @@ export default function ProfileScreen() {
               </View>
 
               {/* Supporting Honest Metrics Grid */}
-              <View className="flex-1 space-y-3">
+              <View className="flex-1 gap-3">
                 {/* Metric 1: Skill Tier */}
-                <View className="flex-row items-center justify-between pb-2 border-b border-white/[0.06]">
+                <View className="flex-row flex-wrap gap-2 items-center justify-between pb-2 border-b border-white/[0.06]">
                   <Text
                     style={{ color: "#5C616A" }}
                     className="text-[#5C616A] text-[11px] font-bold uppercase tracking-wider"
@@ -456,7 +457,7 @@ export default function ProfileScreen() {
                 </View>
 
                 {/* Metric 2: Active Disciplines */}
-                <View className="flex-row items-center justify-between pb-2 border-b border-white/[0.06]">
+                <View className="flex-row flex-wrap gap-2 items-center justify-between pb-2 border-b border-white/[0.06]">
                   <Text
                     style={{ color: "#5C616A" }}
                     className="text-[#5C616A] text-[11px] font-bold uppercase tracking-wider"
@@ -472,7 +473,7 @@ export default function ProfileScreen() {
                 </View>
 
                 {/* Metric 3: Home Circuit */}
-                <View className="flex-row items-center justify-between">
+                <View className="flex-row flex-wrap gap-2 items-center justify-between">
                   <Text
                     style={{ color: "#5C616A" }}
                     className="text-[#5C616A] text-[11px] font-bold uppercase tracking-wider"
@@ -493,7 +494,7 @@ export default function ProfileScreen() {
 
         {/* REGISTERED SPORTS DISCIPLINES */}
         <View className="px-5 mt-5">
-          <View className="flex-row items-center justify-between mb-2">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
             <Text
               style={{ color: "#FFFFFF" }}
               className="text-white text-xs font-bold uppercase tracking-wider"
@@ -593,9 +594,9 @@ export default function ProfileScreen() {
 
         {/* TAB CONTENT: TACTICAL PROFILE OR RECENT MATCHES */}
         {activeTab === "overview" ? (
-          <View className="px-5 mt-4 space-y-3">
+          <View className="px-5 mt-4 gap-3">
             <View className="bg-[#141518]/25 rounded-2xl p-4 border border-white/[0.08] shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                 <Text
                   style={{ color: "#FFFFFF" }}
                   className="text-white text-xs font-bold uppercase tracking-wider"
@@ -622,7 +623,7 @@ export default function ProfileScreen() {
         ) : (
           /* BENCHMARK PHONE 4 STYLE RECENT MATCHES ROWS */
           <View className="px-5 mt-4">
-            <View className="flex-row items-center justify-between mb-2.5">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2.5">
               <Text
                 style={{ color: "#FFFFFF" }}
                 className="text-white text-xs font-bold uppercase tracking-wider"
@@ -791,7 +792,7 @@ export default function ProfileScreen() {
               accessibilityLabel="Notifications"
               className="min-h-[50px] flex-row items-center justify-between bg-[#141518]/25 rounded-2xl p-3.5 border border-white/[0.08] active:bg-[#1B1D22]"
             >
-              <View className="flex-row items-center">
+              <View className="flex-row items-center flex-1 mr-2">
                 <View className="w-9 h-9 rounded-xl bg-[#1B1D22] items-center justify-center border border-white/[0.08]">
                   <Ionicons
                     name="notifications-outline"
@@ -799,7 +800,7 @@ export default function ProfileScreen() {
                     color="#FFFFFF"
                   />
                 </View>
-                <View className="ml-3">
+                <View className="ml-3 flex-1">
                   <Text
                     style={{ color: "#FFFFFF" }}
                     className="text-white text-sm font-semibold"
@@ -823,11 +824,11 @@ export default function ProfileScreen() {
               accessibilityLabel="AI Coach"
               className="min-h-[50px] flex-row items-center justify-between bg-[#141518]/25 rounded-2xl p-3.5 border border-white/[0.08] active:bg-[#1B1D22]"
             >
-              <View className="flex-row items-center">
+              <View className="flex-row items-center flex-1 mr-2">
                 <View className="w-9 h-9 rounded-xl bg-[#E85D26]/15 items-center justify-center border border-[#E85D26]/30">
                   <Ionicons name="fitness" size={18} color="#E85D26" />
                 </View>
-                <View className="ml-3">
+                <View className="ml-3 flex-1">
                   <Text
                     style={{ color: "#FFFFFF" }}
                     className="text-white text-sm font-semibold"

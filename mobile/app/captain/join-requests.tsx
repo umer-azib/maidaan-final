@@ -166,7 +166,7 @@ export default function JoinRequestsScreen() {
             accounts.
           </Text>
 
-          <View className="w-full mt-6 space-y-3">
+          <View className="w-full mt-6 gap-3">
             <PrimaryButton
               title="RETURN TO DISCOVER"
               variant="primary"
@@ -206,7 +206,7 @@ export default function JoinRequestsScreen() {
             requests.
           </Text>
 
-          <View className="w-full mt-6 space-y-3">
+          <View className="w-full mt-6 gap-3">
             <PrimaryButton
               title="COMPLETE CAPTAIN SETUP"
               variant="primary"
@@ -281,7 +281,7 @@ export default function JoinRequestsScreen() {
               className="w-full h-full opacity-30"
               resizeMode="cover"
             />
-            <View className="absolute inset-0 px-4 py-2.5 flex-row items-center justify-between bg-gradient-to-r from-[#0C0D0E]/80 to-transparent">
+            <View className="absolute inset-0 px-4 py-2.5 flex-row flex-wrap gap-2 items-center justify-between bg-gradient-to-r from-[#0C0D0E]/80 to-transparent">
               <View>
                 <Text className="text-[#5C616A] text-[10px] font-mono uppercase tracking-widest font-bold">
                   Team Lineup
@@ -366,7 +366,7 @@ export default function JoinRequestsScreen() {
 
         {/* REQUESTS LIST SECTION */}
         <View className="px-4 mt-5">
-          <View className="flex-row items-center justify-between mb-2">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
               Candidate Applications
             </Text>

@@ -31,7 +31,7 @@ export const MatchResultCards: React.FC<MatchResultCardsProps> = ({ matches, cla
   if (!matches || matches.length === 0) return null;
 
   return (
-    <View className={`w-full mt-2.5 space-y-2.5 ${className}`}>
+    <View className={`w-full mt-2.5 gap-2.5 ${className}`}>
       {matches.slice(0, 3).map((match) => {
         const accentColor = getSportColor(match.sport);
         const iconName = getSportIcon(match.sport);
@@ -46,8 +46,8 @@ export const MatchResultCards: React.FC<MatchResultCardsProps> = ({ matches, cla
             className="w-full p-3.5 rounded-xl bg-[#1B1D22] border border-white/[0.08] active:bg-[#20232A] transition-all"
           >
             {/* Top row: Sport badge & Slots */}
-            <View className="flex-row items-center justify-between mb-1.5">
-              <View className="flex-row items-center">
+            <View className="flex-row items-center justify-between gap-2 mb-1.5">
+              <View className="flex-row flex-wrap items-center flex-1">
                 <MaterialCommunityIcons name={iconName} size={15} color={accentColor} />
                 <Text
                   style={{ color: accentColor }}
@@ -80,12 +80,12 @@ export const MatchResultCards: React.FC<MatchResultCardsProps> = ({ matches, cla
             </View>
 
             {/* Title */}
-            <Text className="text-white text-sm font-bold tracking-tight mb-1" numberOfLines={1}>
+            <Text className="text-white text-sm font-bold tracking-tight mb-1" numberOfLines={2}>
               {match.title}
             </Text>
 
             {/* Venue & Time details */}
-            <View className="space-y-0.5 mb-2">
+            <View className="gap-0.5 mb-2">
               <View className="flex-row items-center">
                 <Ionicons name="location-outline" size={13} color="#A0A5AD" />
                 <Text className="text-[#A0A5AD] text-xs font-normal ml-1 flex-1" numberOfLines={1}>
@@ -93,7 +93,7 @@ export const MatchResultCards: React.FC<MatchResultCardsProps> = ({ matches, cla
                 </Text>
               </View>
 
-              <View className="flex-row items-center">
+              <View className="flex-row flex-wrap items-center">
                 <Ionicons name="calendar-outline" size={13} color="#A0A5AD" />
                 <Text className="text-[#A0A5AD] text-xs font-normal ml-1">
                   {formatMatchWhen(match.date, match.startTime)}
@@ -107,8 +107,8 @@ export const MatchResultCards: React.FC<MatchResultCardsProps> = ({ matches, cla
             </View>
 
             {/* Bottom Action Hint */}
-            <View className="pt-2 border-t border-white/[0.06] flex-row items-center justify-between">
-              <Text className="text-[#5C616A] text-[11px] font-medium">
+            <View className="pt-2 border-t border-white/[0.06] flex-row flex-wrap items-center justify-between gap-2">
+              <Text className="text-[#5C616A] text-[11px] font-medium shrink">
                 {match.contributionPerPlayer
                   ? `PKR ${match.contributionPerPlayer} / player`
                   : 'Free entry'}

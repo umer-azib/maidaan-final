@@ -73,6 +73,7 @@ export interface HubSummary {
   sports: Sport[];
   courtCount: number;
   isVerified: boolean;
+  demoListing?: boolean;
   contactNumber?: string | null;
 }
 

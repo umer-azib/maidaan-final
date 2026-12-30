@@ -35,7 +35,7 @@ class MobileWeatherService {
       if (params.sport) queryParts.push(`sport=${encodeURIComponent(params.sport)}`);
 
       const queryStr = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
-      const response = await api.get<any>(`/api/weather${queryStr}`);
+      const response = await api.load<any>(`/api/weather${queryStr}`, true);
 
       if (response && response.data) {
         // Handle both flattened and nested shapes

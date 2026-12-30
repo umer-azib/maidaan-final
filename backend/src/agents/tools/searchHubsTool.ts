@@ -1,4 +1,5 @@
 import { SupabaseRepo, Sport } from '../../models/supabaseRepo.js';
+import { realPhone } from '../../utils/publicContact.js';
 import { HubSummary, HubSearchResult } from '../types.js';
 
 export interface SearchHubsInput {
@@ -27,7 +28,8 @@ export async function searchHubsTool(input: SearchHubsInput): Promise<HubSearchR
     sports: h.sports,
     courtCount: h.court_count,
     isVerified: h.is_verified,
-    contactNumber: h.contact_number || null,
+    demoListing: Boolean((h as { is_demo?: boolean }).is_demo),
+    contactNumber: realPhone(h.contact_number),
   }));
 
   return {

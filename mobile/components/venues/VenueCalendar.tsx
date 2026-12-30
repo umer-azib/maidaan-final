@@ -20,6 +20,8 @@ interface Props {
   /** Runs for every slot that can be opened. */
   onPick: (picked: PickedSlot) => void;
   picked?: PickedSlot | null;
+  /** Leaves out every slot that cannot be booked. */
+  onlyAvailable?: boolean;
   /** Changes when something else on the screen changed the slots. */
   reloadKey?: number;
 }
@@ -34,7 +36,7 @@ const STATE_COLORS: Record<SlotState, string> = {
 };
 
 /** Choose a day, then see every court's slots for that day. The server decides each slot's state. */
-export function VenueCalendar({ venueId, sport = "All", onPick, picked, reloadKey = 0 }: Props) {
+export function VenueCalendar({ venueId, sport = "All", onPick, picked, onlyAvailable = false, reloadKey = 0 }: Props) {
   const [today, setToday] = useState(pakistanToday);
   const [date, setDate] = useState(today);
   const [day, setDay] = useState<VenueDay | null>(null);
@@ -102,13 +104,15 @@ export function VenueCalendar({ venueId, sport = "All", onPick, picked, reloadKe
       {error ? <Action title="Try again" secondary onPress={() => void load()} /> : null}
       {!shown && !error ? <ActivityIndicator color={COLORS.brandPrimary} accessibilityLabel="Loading slots" /> : null}
       {shown && !courts.length ? <Text style={styles.text}>No courts for this sport.</Text> : null}
-      {courts.map((court) => (
+      {courts.map((court) => {
+        const slots = onlyAvailable ? court.slots.filter((slot) => stateNow(slot, now) === "AVAILABLE") : court.slots;
+        return (
         <View key={court.id} style={{ gap: 8 }}>
           <Text style={[styles.text, { fontWeight: "700" }]}>
             {court.areaName ? `${court.areaName} · ` : ""}{court.name} · {court.sport}
           </Text>
           <View style={ui.slots}>
-            {court.slots.map((slot) => (
+            {slots.map((slot) => (
               <SlotBox
                 key={slot.startsAt}
                 court={court}
@@ -120,13 +124,14 @@ export function VenueCalendar({ venueId, sport = "All", onPick, picked, reloadKe
               />
             ))}
           </View>
-          {!court.slots.length ? (
+          {!slots.length ? (
             <Text style={styles.text}>
-              {!court.hasPrice && shown!.isOwner ? "Set a price for this court to offer slots." : "No slots on this day."}
+              {!court.hasPrice && shown!.isOwner ? "Set a price for this court to offer slots." : onlyAvailable ? "No free slots on this day. Try another day." : "No slots on this day."}
             </Text>
           ) : null}
         </View>
-      ))}
+        );
+      })}
     </View>
   );
 }

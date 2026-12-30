@@ -57,11 +57,12 @@ function apiRuntime(
   store,
   fetch,
   refreshSession = async () => ({ error: "expired" }),
+  getSession = null,
 ) {
   const exports = {};
   vm.runInNewContext(code("../mobile/services/api.ts"), {
     exports,
-    setTimeout,
+    setTimeout: (run, ms) => setTimeout(run, getSession ? ms / 1000 : ms),
     clearTimeout,
     AbortController,
     fetch,
@@ -73,9 +74,9 @@ function apiRuntime(
         return { AuthStorage: { getToken: async () => null } };
       if (name.includes("lib/supabase"))
         return {
-          isSupabaseConfigured: false,
+          isSupabaseConfigured: Boolean(getSession),
           supabase: {
-            auth: { refreshSession },
+            auth: { refreshSession, getSession },
           },
         };
       if (name.includes("useVenueStore"))
@@ -173,5 +174,16 @@ test("an authentication retry retains its original screen after navigation", asy
   );
   last({ messages: [] });
   await request;
+  assert.equal(Object.keys(store.getState().pending).length, 0);
+});
+
+test("a session check that never answers ends in an error, not an endless loader", async () => {
+  const store = loading();
+  let fetched = false;
+  const api = apiRuntime(store, async () => { fetched = true; }, undefined, () => new Promise(() => {}));
+  const result = await api.get("/api/profile/me");
+  assert.equal(result.status, 0);
+  assert.match(result.error, /timed out/);
+  assert.equal(fetched, false);
   assert.equal(Object.keys(store.getState().pending).length, 0);
 });

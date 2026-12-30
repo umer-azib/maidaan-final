@@ -145,6 +145,26 @@ export function locationText(cityId: string, areaId: string) {
   return city && area ? `${area.name}, ${city.name}` : "";
 }
 
+const NUMERALS: Record<string, string> = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", xi: "11" };
+/** True when a venue is in the place someone asked for, by its saved area or its written address. */
+export function isInPlace(venue: { city_id?: string | null; area_id?: string | null; location: string }, place: string) {
+  const words = (text: string) =>
+    ` ${normalizeLocation(text).split(" ").map((word) => NUMERALS[word] ?? word).join(" ")} `;
+  const wanted = words(place).replace(/ (lahore|pakistan)(?= )/g, "");
+  const { city, area } = serviceLocation(venue.city_id || "lahore", venue.area_id);
+  if (!wanted.trim()) return Boolean(city);
+  const asked = areaForAddress("lahore", place);
+  return (
+    Boolean(asked && asked === area) ||
+    [venue.location, area?.name ?? "", ...(area?.aliases ?? [])].some((text) => words(text).includes(wanted))
+  );
+}
+
+/** One name per area, so "Model Town, Lahore" and "model town" are the same place. */
+export function areaName(text: string): string {
+  return areaForAddress("lahore", text)?.name ?? text.replace(/,?\s*lahore\s*$/i, "").trim();
+}
+
 // Match complete area names in an address, preferring the most specific name.
 // This is a text suggestion, not a geocoded boundary check.
 export function areaForAddress(cityId: unknown, address: string) {

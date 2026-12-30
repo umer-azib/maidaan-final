@@ -80,10 +80,10 @@ export const WeatherCompactBar: React.FC<WeatherCompactBarProps> = ({
     <View
       accessibilityRole="summary"
       accessibilityLabel={`Weather in ${weather.location}: ${weather.temperatureC} degrees Celsius, ${weather.condition}, ${weather.rainProbability}% rain chance. ${badgeLabel}.`}
-      className={`flex-row items-center justify-between bg-[#141518]/25 border border-[rgba(255,255,255,0.08)] px-3.5 py-2 rounded-xl shadow-xs ${className}`}
+      className={`flex-row flex-wrap items-center justify-between gap-2 bg-[#141518]/25 border border-[rgba(255,255,255,0.08)] px-3.5 py-2 rounded-xl shadow-xs ${className}`}
     >
       {/* Left: Weather Metrics */}
-      <View className="flex-row items-center flex-1 mr-2">
+      <View className="flex-row flex-wrap items-center max-w-full">
         <Ionicons
           name={getConditionIcon(weather.condition)}
           size={16}
@@ -96,7 +96,7 @@ export const WeatherCompactBar: React.FC<WeatherCompactBarProps> = ({
 
         <Text className="text-[#5C616A] text-xs mx-1.5">•</Text>
 
-        <Text numberOfLines={1} className="text-[#AEB6BE] text-xs font-normal">
+        <Text className="text-[#AEB6BE] text-xs font-normal shrink">
           {weather.condition}
         </Text>
 

@@ -126,7 +126,6 @@ export default function LoginScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ThemedScroll
@@ -170,7 +169,7 @@ export default function LoginScreen() {
             )}
             {errors.general && /confirm|verify your email/i.test(errors.general) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? <VerificationResend email={email} /> : null}
 
-            <View className="space-y-4">
+            <View className="gap-4">
               <FormInput
                 label="Email Address"
                 value={email}
@@ -251,7 +250,7 @@ export default function LoginScreen() {
             </View>
 
             {/* Social Logins */}
-            <View className="space-y-3">
+            <View className="gap-3">
               <Pressable
                 onPress={handleGoogleLogin}
                 accessibilityRole="button"
@@ -260,7 +259,7 @@ export default function LoginScreen() {
                 className="w-full min-h-[50px] py-3.5 px-4 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[#141518]/25 flex-row items-center justify-center active:bg-[#1B1D22]"
               >
                 <Ionicons name="logo-google" size={18} color="#FFFFFF" />
-                <Text className="text-white text-sm font-semibold ml-2.5">
+                <Text className="text-white text-sm font-semibold ml-2.5 shrink">
                   Continue with Google
                 </Text>
               </Pressable>
@@ -273,7 +272,7 @@ export default function LoginScreen() {
                 className="w-full min-h-[50px] py-3.5 px-4 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[#141518]/25 flex-row items-center justify-center active:bg-[#1B1D22] mt-2.5 opacity-80"
               >
                 <Ionicons name="logo-apple" size={18} color="#FFFFFF" />
-                <Text className="text-white text-sm font-semibold ml-2.5">
+                <Text className="text-white text-sm font-semibold ml-2.5 shrink">
                   Continue with Apple
                 </Text>
               </Pressable>

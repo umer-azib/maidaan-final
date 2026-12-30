@@ -76,7 +76,12 @@ export const SectionList = themed(Native.SectionList);
 export type SectionList<T = unknown> = Native.SectionList<T>;
 export const SafeAreaView = themed(NativeSafeAreaView);
 export type SafeAreaView = Native.View;
-export const KeyboardAvoidingView = themed(Native.KeyboardAvoidingView);
+// Android draws edge to edge, so the window no longer shrinks for the keyboard there either.
+export const KeyboardAvoidingView = themed(function KeyboardAvoidingView(
+  props: React.ComponentProps<typeof Native.KeyboardAvoidingView>,
+) {
+  return <Native.KeyboardAvoidingView behavior="padding" {...props} />;
+});
 export const ActivityIndicator = themed(Native.ActivityIndicator, false);
 export const Image = themed(Native.Image, false);
 export type Image = Native.Image;

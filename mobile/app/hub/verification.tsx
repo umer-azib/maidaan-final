@@ -1,3 +1,5 @@
+import { realPhone } from "../../utils/realPhone";
+import { fullDate } from "../../utils/pakistanTime";
 import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
@@ -211,7 +213,7 @@ export default function HubVerificationScreen() {
                   <View className="px-3 py-1.5 rounded-lg bg-[#1B1E22] border border-white/[0.06]">
                     <Text className="text-[#8E9298] text-[11px]">
                       Verified on{" "}
-                      {new Date(verification.reviewedAt).toLocaleDateString()}
+                      {fullDate(verification.reviewedAt)}
                     </Text>
                   </View>
                 )}
@@ -242,7 +244,7 @@ export default function HubVerificationScreen() {
                   <View className="px-3 py-1.5 rounded-lg bg-[#1B1E22] border border-white/[0.06]">
                     <Text className="text-[#8E9298] text-[11px]">
                       Submitted on{" "}
-                      {new Date(verification.submittedAt).toLocaleDateString()}
+                      {fullDate(verification.submittedAt)}
                     </Text>
                   </View>
                 )}
@@ -328,26 +330,26 @@ export default function HubVerificationScreen() {
                   <Text className="text-[#8E9298] text-[10px] font-bold uppercase tracking-wider mb-2">
                     Submission Details Snapshot
                   </Text>
-                  <View className="space-y-1.5">
-                    <View className="flex-row justify-between py-1 border-b border-white/[0.04]">
+                  <View className="gap-1.5">
+                    <View className="flex-row flex-wrap gap-2 justify-between py-1 border-b border-white/[0.04]">
                       <Text className="text-[#8E9298] text-xs">Venue Name</Text>
                       <Text className="text-white text-xs font-semibold">
                         {profile?.hubName || "N/A"}
                       </Text>
                     </View>
-                    <View className="flex-row justify-between py-1 border-b border-white/[0.04]">
+                    <View className="flex-row flex-wrap gap-2 justify-between py-1 border-b border-white/[0.04]">
                       <Text className="text-[#8E9298] text-xs">Location</Text>
                       <Text className="text-white text-xs font-semibold">
                         {profile?.location || "N/A"}
                       </Text>
                     </View>
-                    <View className="flex-row justify-between py-1 border-b border-white/[0.04]">
+                    <View className="flex-row flex-wrap gap-2 justify-between py-1 border-b border-white/[0.04]">
                       <Text className="text-[#8E9298] text-xs">Contact</Text>
                       <Text className="text-white text-xs font-semibold">
-                        {profile?.contactNumber || "N/A"}
+                        {realPhone(profile?.contactNumber) || "N/A"}
                       </Text>
                     </View>
-                    <View className="flex-row justify-between py-1">
+                    <View className="flex-row flex-wrap gap-2 justify-between py-1">
                       <Text className="text-[#8E9298] text-xs">Sports</Text>
                       <Text className="text-white text-xs font-semibold capitalize">
                         {(profile?.sports || []).join(", ") || "None"}

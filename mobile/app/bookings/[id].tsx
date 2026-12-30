@@ -127,7 +127,7 @@ export default function BookingDetails() {
     router.push({
       pathname: "/captain/create-match",
       params: {
-        bookingId: booking.id, startsAt: booking.starts_at, price: String(booking.total_minor / 100),
+        bookingId: booking.id, startsAt: booking.starts_at, endsAt: booking.ends_at, price: String(booking.total_minor / 100),
         sport: details?.sport ?? "football", venueName: booking.venue_name, courtName: booking.space_name,
         location: booking.location,
       },

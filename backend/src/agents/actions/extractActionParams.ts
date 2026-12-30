@@ -1,3 +1,4 @@
+import { pakistanDay } from '../../utils/matchTime.js';
 import { Sport, SkillLevel } from '../../models/supabaseRepo.js';
 import { CreateMatchDraftPayload } from './types.js';
 
@@ -24,9 +25,9 @@ export function extractCreateMatchParams(
 
   // Date
   if (normalized.includes('tomorrow')) {
-    result.date = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    result.date = pakistanDay(1);
   } else if (normalized.includes('today') || normalized.includes('tonight')) {
-    result.date = new Date().toISOString().split('T')[0];
+    result.date = pakistanDay();
   } else {
     const dateMatch = message.match(/\b(202\d-[01]\d-[0-3]\d)\b/);
     if (dateMatch) {

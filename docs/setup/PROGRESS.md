@@ -67,6 +67,11 @@ From the project root:
 - [x] APK settings: package `com.umerazib.maidaan`, own icon, unused permissions removed, previous Expo project id removed
 - [x] Live chat works from an installed app in production mode; the backup map no longer opens without a Google key
 - [ ] Owner tests on a real phone in Expo Go
+- [x] Phone-test fixes (2026-12-30, no migration needed): venue and slot picker in Create match, keyboard handling on Android, area filter on
+  Discover, layout at 320, 360 and 412 px and with larger text, Pakistan time everywhere, demo venues never called verified, time limits on startup.
+  54 of 54 test files pass; two people choosing one slot checked live. The keyboard still needs a check on the phone
+- [x] The footer stays on every signed-in page, and one tap closes the open pages. The assistant finds venues by saved area as well as
+  written address (Shadman finds Lawrence Cricket Ground). 55 of 55 test files pass (2026-12-30)
 - [ ] Render, `eas init`, then the first APK. The splash image needs `expo-splash-screen` (not installed)
 
 ## Build phases (approved by owner)

@@ -146,7 +146,7 @@ export function InvitePopup() {
           style={{ backgroundColor: "#141518" }}
           className="w-full max-w-sm rounded-2xl p-5 border border-white/[0.12]"
         >
-          <View className="flex-row items-center justify-between">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between">
             <Text style={{ color: "#E85D26" }} className="text-xs font-bold">
               {result ? "Match invite" : `${invite.captainName} invited you`}
             </Text>

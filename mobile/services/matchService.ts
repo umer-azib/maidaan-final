@@ -24,7 +24,8 @@ export interface MatchFilters {
   /** Words from the sport, title, team, captain, venue or area. */
   search?: string;
   sport?: Sport;
-  area?: string;
+  /** Whole area names, any of them. */
+  areas?: string[];
   skillLevel?: SkillLevel;
   /** YYYY-MM-DD, Pakistan time. */
   date?: string;
@@ -119,7 +120,7 @@ export const matchService = {
     const queryParams: string[] = [];
 
     if (filters?.sport) queryParams.push(`sport=${encodeURIComponent(filters.sport)}`);
-    if (filters?.area) queryParams.push(`area=${encodeURIComponent(filters.area)}`);
+    if (filters?.areas?.length) queryParams.push(`areas=${encodeURIComponent(filters.areas.join('|'))}`);
     if (filters?.skillLevel) queryParams.push(`skillLevel=${encodeURIComponent(filters.skillLevel)}`);
 
     if (filters?.search) queryParams.push(`q=${encodeURIComponent(filters.search)}`);

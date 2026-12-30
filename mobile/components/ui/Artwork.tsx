@@ -1,4 +1,8 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useImperativeHandle, useRef } from "react";
+// The themed field has no State, which knows the field that is being typed in.
+import { TextInput as NativeTextInput } from "react-native";
+import { useIsFocused } from "expo-router";
+import { useKeyboardShown } from "../../utils/useKeyboardShown";
 import {
   Image,
   ScrollView,
@@ -52,11 +56,33 @@ export const ArtworkScrollView = forwardRef<
   ScrollView,
   ScrollViewProps & { kind: ArtworkKind; maxWidth?: number }
 >(function ArtworkScrollView(
-  { kind, maxWidth = 1180, children, contentContainerStyle, ...props },
+  { kind, maxWidth = 1180, children, contentContainerStyle, onScroll, ...props },
   ref,
 ) {
+  const scroll = useRef<ScrollView>(null);
+  const position = useRef(0);
+  const isFocused = useIsFocused();
+  useImperativeHandle(ref, () => scroll.current!, []);
+  // Brings the field that is being typed in above the keyboard.
+  useKeyboardShown((keyboardTop) => {
+    if (!isFocused) return;
+    NativeTextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _width, height) => {
+      const hidden = y + height + 12 - keyboardTop;
+      if (hidden > 0) scroll.current?.scrollTo({ y: position.current + hidden, animated: true });
+    });
+  });
   return (
-    <ScrollView {...props} ref={ref} contentContainerStyle={{ flexGrow: 1 }}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={32}
+      {...props}
+      ref={scroll}
+      onScroll={(event) => {
+        position.current = event.nativeEvent.contentOffset.y;
+        onScroll?.(event);
+      }}
+      contentContainerStyle={{ flexGrow: 1 }}
+    >
       <View style={{ flexGrow: 1, width: "100%" }}>
         <ArtworkBackground kind={kind} />
         <View

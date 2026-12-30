@@ -1,3 +1,4 @@
+import { FormModal } from "../../components/ui/FormModal";
 import { useRoleScreen } from "../../utils/useRoleScreen";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
@@ -330,7 +331,7 @@ export default function CaptainTeamScreen() {
                 className="flex-1 bg-[#E85D26] min-h-[44px] rounded-xl flex-row items-center justify-center"
               >
                 <Ionicons name="add-circle-outline" size={18} color="#0C0D0E" />
-                <Text className="text-[#0C0D0E] font-black uppercase text-xs tracking-wider ml-1.5">
+                <Text className="text-[#0C0D0E] font-black uppercase text-xs tracking-wider ml-1.5 shrink">
                   Schedule Match
                 </Text>
               </Pressable>
@@ -345,7 +346,7 @@ export default function CaptainTeamScreen() {
                 className="flex-1 bg-[#1B1D22] border border-white/10 min-h-[44px] rounded-xl flex-row items-center justify-center"
               >
                 <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
-                <Text className="text-white font-bold uppercase text-xs tracking-wider ml-1.5">
+                <Text className="text-white font-bold uppercase text-xs tracking-wider ml-1.5 shrink">
                   Add Member
                 </Text>
               </Pressable>
@@ -353,8 +354,8 @@ export default function CaptainTeamScreen() {
           </View>
 
           {/* SQUAD ROSTER SECTION */}
-          <View className="flex-row items-center justify-between mb-3 px-1">
-            <View>
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3 px-1">
+            <View className="max-w-full">
               <Text className="text-white text-base font-black uppercase tracking-tight">
                 Squad Roster
               </Text>
@@ -458,9 +459,7 @@ export default function CaptainTeamScreen() {
       )}
 
       {/* EDIT TEAM MODAL */}
-      <Modal visible={isEditModalOpen} transparent animationType="fade">
-        <View className="flex-1 bg-black/80 items-center justify-center p-6">
-          <View className="w-full bg-[#141518]/25 rounded-2xl p-6 border border-white/10">
+      <FormModal visible={isEditModalOpen} onClose={() => setIsEditModalOpen(false)}>
             <Text className="text-white text-lg font-black uppercase">
               Edit Team Details
             </Text>
@@ -518,14 +517,10 @@ export default function CaptainTeamScreen() {
                 )}
               </Pressable>
             </View>
-          </View>
-        </View>
-      </Modal>
+      </FormModal>
 
       {/* ADD MEMBER MODAL */}
-      <Modal visible={isAddModalOpen} transparent animationType="fade">
-        <View className="flex-1 bg-black/80 items-center justify-center p-6">
-          <View className="w-full bg-[#141518]/25 rounded-2xl p-6 border border-white/10">
+      <FormModal visible={isAddModalOpen} onClose={() => setIsAddModalOpen(false)}>
             <Text className="text-white text-lg font-black uppercase">
               Add Squad Member
             </Text>
@@ -607,14 +602,12 @@ export default function CaptainTeamScreen() {
                 )}
               </Pressable>
             </View>
-          </View>
-        </View>
-      </Modal>
+      </FormModal>
 
       {/* CONFIRM REMOVE MODAL */}
-      <Modal visible={!!memberToRemove} transparent animationType="fade">
+      <Modal visible={!!memberToRemove} transparent animationType="fade" onRequestClose={() => setMemberToRemove(null)}>
         <View className="flex-1 bg-black/80 items-center justify-center p-6">
-          <View className="w-full bg-[#141518]/25 rounded-2xl p-6 border border-white/10">
+          <View className="w-full bg-[#141518] rounded-2xl p-6 border border-white/10">
             <View className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 items-center justify-center mb-3">
               <Ionicons name="trash-outline" size={24} color="#EF4444" />
             </View>

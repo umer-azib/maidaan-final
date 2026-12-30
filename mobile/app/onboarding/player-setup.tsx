@@ -8,6 +8,7 @@ import {
   Pressable,
   Image,
   ActivityIndicator,
+  KeyboardAvoidingView,
   StyleSheet,
 } from "../../components/theme/Primitives";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -210,6 +211,7 @@ function PlayerSetupForm() {
       {/* Subtle Warm Solar Ambient Glow */}
       <AmbientGlowOverlay top={-50} right={-30} size={280} opacity={0.12} />
 
+      <KeyboardAvoidingView className="flex-1">
       {/* Modern Athletic Header */}
       <ArenaHeader
         title="Player Setup"
@@ -231,7 +233,7 @@ function PlayerSetupForm() {
         <View className="px-5 pt-5">
           {/* Section 1: Preferred Sports */}
           <View style={{ marginBottom: 30 }}>
-            <View className="flex-row items-center justify-between mb-1.5">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
               <Text
                 style={{ color: "#FFFFFF" }}
                 className="text-white text-xs font-bold uppercase tracking-wider"
@@ -287,7 +289,7 @@ function PlayerSetupForm() {
           {/* Section 2: Skill level of the open sport */}
           {openSport ? (
           <View style={{ marginBottom: 30 }}>
-            <View className="flex-row items-center justify-between mb-1.5">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
               <Text
                 style={{ color: "#FFFFFF" }}
                 className="text-white text-xs font-bold uppercase tracking-wider"
@@ -444,6 +446,7 @@ function PlayerSetupForm() {
           </View>
         </View>
       </ArtworkScrollView>
+      </KeyboardAvoidingView>
     </ThemedScreen>
   );
 }

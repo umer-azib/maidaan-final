@@ -1,3 +1,4 @@
+import { matchWhen } from '../../utils/matchTime.js';
 import { AgentState, AgentUpdate } from '../state.js';
 import { SupabaseRepo } from '../../models/supabaseRepo.js';
 import { getCaptainMatchesTool, getCaptainJoinRequestsTool } from '../tools/captainTools.js';
@@ -126,7 +127,7 @@ export async function captainNode(state: AgentState): Promise<AgentUpdate> {
     const confirmPrompt =
       `Please confirm the fixture details before I create it:\n\n` +
       `📌 **${summary.title}** (${String(summary.sport).toUpperCase()})\n` +
-      `📅 ${summary.date} at ${summary.startTime}\n` +
+      `📅 ${matchWhen(String(summary.date), String(summary.startTime))}\n` +
       `📍 ${summary.venue}, ${summary.area}\n` +
       `👥 Capacity: ${summary.capacity} players (${summary.openSlots} open slots) | ${summary.skillLevel}\n` +
       `💰 Fee: ${summary.fee}\n\n` +
@@ -266,7 +267,7 @@ export async function captainNode(state: AgentState): Promise<AgentUpdate> {
       try {
         const prompt = `User Query: "${message}"
 Live Join Requests for Captain (${requests.length} total, ${pendingCount} pending):
-${JSON.stringify(requests, null, 2)}
+${JSON.stringify(requests.map(({ createdAt: _sentAt, ...request }) => request), null, 2)}
 
 Provide a structured summary of the pending player requests. Mention applicant names, match titles, skill levels, and notes.`;
 
@@ -330,7 +331,7 @@ Provide a structured summary of the pending player requests. Mention applicant n
     try {
       const prompt = `User Query: "${message}"
 Live Captain Fixtures (${total} fixtures, ${openSlotsCount} total open slots):
-${JSON.stringify(matches, null, 2)}
+${JSON.stringify(matches.map(({ date, startTime, ...match }) => ({ ...match, when: matchWhen(date, startTime) })), null, 2)}
 
 Provide an organized summary of the captain's fixtures and open slots. Mention date/time, venue, sport, and remaining spots.`;
 
@@ -351,7 +352,7 @@ Provide an organized summary of the captain's fixtures and open slots. Mention d
   }
 
   const matchLines = matches.map((m, i) => {
-    return `${i + 1}. **${m.title}** (${m.sport.toUpperCase()})\n   📅 ${m.date} at ${m.startTime} | 📍 ${m.venueName}\n   👥 ${m.openSlots} open slot${m.openSlots === 1 ? '' : 's'} available (Capacity: ${m.totalCapacity}) [${m.status}]`;
+    return `${i + 1}. **${m.title}** (${m.sport.toUpperCase()})\n   📅 ${matchWhen(m.date, m.startTime)} | 📍 ${m.venueName}\n   👥 ${m.openSlots} open slot${m.openSlots === 1 ? '' : 's'} available (Capacity: ${m.totalCapacity}) [${m.status}]`;
   });
 
   const summary = `Here are your scheduled fixtures (${openSlotsCount} total open slots across ${total} match${total === 1 ? '' : 'es'}):\n\n${matchLines.join('\n\n')}\n\n*Manage squad rosters and fixture details directly in the Captain Dashboard.*`;

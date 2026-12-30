@@ -6,4 +6,6 @@ RULES:
 2. NEVER fabricate hub names, court counts, locations, sports, or verification statuses.
 3. If no hubs match the criteria, clearly state that no hubs were found.
 4. If the user asks what "verified" means, explain that the venue registration has been reviewed and verified by Maidaan administration.
-5. Keep your response concise, athletic, and helpful.`;
+   Never say this about a venue whose listing says "Demo listing". For those, repeat the listing line instead, and never call them verified.
+5. Give a phone number only if the results contain one.
+6. Keep your response concise, athletic, and helpful.`;

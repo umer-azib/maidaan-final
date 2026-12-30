@@ -1,3 +1,4 @@
+import { timeOrDate } from "../../utils/pakistanTime";
 import React from "react";
 import { View, Text, Pressable } from "../theme/Primitives";
 import { Ionicons } from "../theme/Icons";
@@ -8,30 +9,13 @@ interface ChatRoomCardProps {
   onPress: (room: ChatRoom) => void;
 }
 
-const formatCardTime = (dateStr?: string | null): string => {
-  if (!dateStr) return "";
-  try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return "";
-    const now = new Date();
-    if (date.toDateString() === now.toDateString()) {
-      return date.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    }
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
-  } catch {
-    return "";
-  }
-};
 
 export const ChatRoomCard: React.FC<ChatRoomCardProps> = ({
   room,
   onPress,
 }) => {
   const isGroup = room.type === "GROUP" || room.type === ("group" as any);
-  const formattedTime = formatCardTime(room.lastMessageAt);
+  const formattedTime = timeOrDate(room.lastMessageAt);
   const previewText =
     room.lastMessage || "No messages yet. Start the conversation!";
 
@@ -61,7 +45,7 @@ export const ChatRoomCard: React.FC<ChatRoomCardProps> = ({
         {/* Content Details */}
         <View className="flex-1 min-w-0">
           {/* Header Row: Title and Timestamp */}
-          <View className="flex-row items-center justify-between mb-1">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1">
             <Text
               numberOfLines={1}
               style={{ color: "#FFFFFF" }}
@@ -80,7 +64,7 @@ export const ChatRoomCard: React.FC<ChatRoomCardProps> = ({
           </View>
 
           {/* Subtitle Row: Last Message and Type Tag */}
-          <View className="flex-row items-center justify-between">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between">
             <Text
               numberOfLines={1}
               style={{ color: "#A0A5AD" }}

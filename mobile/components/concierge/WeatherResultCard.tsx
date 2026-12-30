@@ -20,12 +20,11 @@ export const WeatherResultCard: React.FC<WeatherResultCardProps> = ({
       className={`w-full mt-2.5 p-4 rounded-xl bg-[#141518]/25 border border-white/[0.08] ${className}`}
     >
       {/* Header with Location & Suitability Pill */}
-      <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center flex-1 mr-2">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 mb-3">
+        <View className="flex-row items-center max-w-full">
           <Ionicons name="location-sharp" size={14} color="#E85D26" />
           <Text
-            className="text-white text-xs font-bold uppercase tracking-wider ml-1"
-            numberOfLines={1}
+            className="text-white text-xs font-bold uppercase tracking-wider ml-1 shrink"
           >
             {weather.location}
           </Text>
@@ -37,11 +36,11 @@ export const WeatherResultCard: React.FC<WeatherResultCardProps> = ({
       {/* Metrics Row */}
       <View className="flex-row items-center justify-between bg-[#141518]/25 rounded-lg p-3 border border-white/[0.06] mb-3">
         {/* Temperature */}
-        <View className="items-center flex-1">
+        <View className="items-center flex-1 px-1">
           <Text className="text-white text-lg font-black">
             {Math.round(weather.temperatureC)}°C
           </Text>
-          <Text className="text-[#A0A5AD] text-[10px] font-semibold uppercase">
+          <Text className="text-[#A0A5AD] text-[10px] font-semibold uppercase text-center">
             {weather.condition}
           </Text>
         </View>

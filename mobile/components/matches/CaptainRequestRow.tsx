@@ -1,3 +1,4 @@
+import { dateAndTime } from "../../utils/pakistanTime";
 import { formatMatchWhen } from "../../utils/matchSchedule";
 import React from "react";
 import { Text, View } from "../theme/Primitives";
@@ -33,7 +34,7 @@ export function CaptainRequestRow({ request, match, busy, onApprove, onReject }:
   const action = requestAction(request, match);
   const details = [
     placeLabel(request.primaryLocation),
-    new Date(request.createdAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+    dateAndTime(request.createdAt),
     request.attempt > 1 ? `request ${request.attempt}` : null,
   ].filter(Boolean);
   return (

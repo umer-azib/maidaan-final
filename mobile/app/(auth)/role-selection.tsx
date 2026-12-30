@@ -156,7 +156,7 @@ export default function RoleSelectionScreen() {
         )}
 
         {/* Identity Cards */}
-        <View className="space-y-3.5 flex-1">
+        <View className="gap-3.5 flex-1">
           {ROLE_OPTIONS.map((option) => (
             <RoleCard
               key={option.role}

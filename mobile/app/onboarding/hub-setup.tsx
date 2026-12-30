@@ -8,7 +8,6 @@ import {
   Pressable,
   Image,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from "../../components/theme/Primitives";
 
@@ -245,7 +244,6 @@ export default function HubSetupScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         <ArtworkScrollView
@@ -268,7 +266,7 @@ export default function HubSetupScreen() {
 
             {/* Hero Content Overlay */}
             <View className="absolute bottom-3 left-5 right-5 z-10">
-              <View className="flex-row items-center mb-1">
+              <View className="flex-row flex-wrap items-center mb-1">
                 <Text className="text-[#E85D26] text-[10px] font-black uppercase tracking-widest">
                   {isEditMode ? "FACILITY MANAGEMENT" : "HUB ONBOARDING"}
                 </Text>
@@ -334,7 +332,7 @@ export default function HubSetupScreen() {
                     >
                       {hubName.trim() || "Sports Hub Venue"}
                     </Text>
-                    <View className="flex-row items-center mt-0.5">
+                    <View className="flex-row flex-wrap items-center mt-0.5">
                       <Text className="text-[#E85D26] text-[11px] font-bold uppercase tracking-wide">
                         HUB OWNER
                       </Text>
@@ -400,7 +398,7 @@ export default function HubSetupScreen() {
 
             {/* Section 4: Supported Sports (Multi-Select) */}
             <View className="mb-5">
-              <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                 <View className="flex-row items-center">
                   <Text className="text-[#FFFFFF] text-xs font-bold tracking-wider uppercase">
                     SUPPORTED SPORTS
@@ -415,7 +413,7 @@ export default function HubSetupScreen() {
               </View>
 
               {/* 4 Sport Cards Grid Row */}
-              <View className="flex-row space-x-2">
+              <View className="flex-row gap-2">
                 {ALL_SPORTS.map((item) => {
                   const isSelected = selectedSports.includes(item.sport);
                   return (
@@ -465,7 +463,7 @@ export default function HubSetupScreen() {
 
             {/* Section 6: Number of Courts / Playing Areas */}
             <View className="mb-5">
-              <View className="flex-row items-center justify-between mb-1.5">
+              <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
                 <Text className="text-[#FFFFFF] text-xs font-bold tracking-wider uppercase">
                   COURTS & PLAYING SPACES
                 </Text>
@@ -487,7 +485,7 @@ export default function HubSetupScreen() {
                       color="#E85D26"
                     />
                   </View>
-                  <View>
+                  <View className="flex-1 mr-2">
                     <Text className="text-[#FFFFFF] text-base font-bold uppercase tracking-tight">
                       {courtsCount}{" "}
                       {courtsCount === 1 ? "COURT / PITCH" : "COURTS / PITCHES"}
@@ -499,7 +497,7 @@ export default function HubSetupScreen() {
                 </View>
 
                 {/* Numeric Stepper Controls */}
-                <View className="flex-row items-center space-x-2">
+                <View className="flex-row items-center gap-2">
                   <Pressable
                     onPress={handleDecrementCourts}
                     disabled={courtsCount <= 1}
@@ -571,7 +569,7 @@ export default function HubSetupScreen() {
                   : "Your sports hub will be reviewed by platform administrators before receiving verified status. You can manage court inventory immediately."}
               </Text>
 
-              <View className="mt-2.5 pt-2 border-t border-white/[0.08] flex-row items-center justify-between">
+              <View className="mt-2.5 pt-2 border-t border-white/[0.08] flex-row flex-wrap gap-2 items-center justify-between">
                 <Text className="text-[#5C616A] text-[10px] font-bold uppercase tracking-wider">
                   {hubOwnerProfile?.isVerified
                     ? "STATUS: VERIFIED"

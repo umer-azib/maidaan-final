@@ -1,3 +1,4 @@
+import { fullDate } from "../../utils/pakistanTime";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState, useCallback } from "react";
@@ -93,7 +94,7 @@ export default function AdminDashboardScreen() {
               v.adminNote ? ` Admin note: "${v.adminNote}"` : ""
             }`,
             timestampLabel: v.submittedAt
-              ? new Date(v.submittedAt).toLocaleDateString()
+              ? fullDate(v.submittedAt)
               : "RECENT",
             status: (v.status === "PENDING" ? "PENDING" : "REVIEWED") as
               "PENDING" | "REVIEWED",
@@ -107,7 +108,7 @@ export default function AdminDashboardScreen() {
               r.adminNote ? ` — Note: "${r.adminNote}"` : ""
             }`,
             timestampLabel: r.createdAt
-              ? new Date(r.createdAt).toLocaleDateString()
+              ? fullDate(r.createdAt)
               : "RECENT",
             status: (r.status === "RESOLVED"
               ? "RESOLVED"
@@ -369,7 +370,7 @@ export default function AdminDashboardScreen() {
                   accessibilityLabel="Hub Verification"
                   className="flex-1 p-4 rounded-2xl bg-[#141518]/25 border border-[#EAB308]/20"
                 >
-                  <View className="flex-row items-center justify-between mb-2">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                     <Ionicons
                       name="shield-checkmark"
                       size={18}
@@ -398,7 +399,7 @@ export default function AdminDashboardScreen() {
                   accessibilityLabel="Open Reports"
                   className="flex-1 p-4 rounded-2xl bg-[#141518]/25 border border-[#EF4444]/20"
                 >
-                  <View className="flex-row items-center justify-between mb-2">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
                     <Ionicons name="alert-circle" size={18} color="#EF4444" />
                     <View className="px-2 py-0.5 rounded-full bg-[#3B1A1A]">
                       <Text className="text-[#EF4444] text-[10px] font-bold">
@@ -497,7 +498,7 @@ export default function AdminDashboardScreen() {
                       key={item.id}
                       className="p-3.5 rounded-xl bg-[#141518]/25 border border-white/[0.08]"
                     >
-                      <View className="flex-row items-center justify-between mb-1.5">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
                         <Text className="text-white text-xs font-bold">
                           {item.action}
                         </Text>

@@ -12,7 +12,8 @@ import { moneyToMinor } from "../utils/bookingPolicy.js";
 import { SupabaseRepo, Sport, CourtStatus } from "../models/supabaseRepo.js";
 import { selectedVenue } from "../middleware/venue.js";
 import { supabaseAdmin } from "../lib/supabase.js";
-import { serviceLocation } from "../config/locations.js";
+import { serviceLocation, areaName } from "../config/locations.js";
+import { parseAreas } from "../utils/search.js";
 
 const sports: Sport[] = ["cricket", "football", "padel", "badminton"];
 const formats: Record<Sport, string[]> = {
@@ -264,11 +265,37 @@ async function ownerVenue(owner: string) {
   };
 }
 const uploads = new Map<string, { count: number; until: number }>();
+function chosenSport(req: Request): Sport | undefined {
+  const sport = req.query.sport as Sport | undefined;
+  if (sport && !sports.includes(sport))
+    throw new VenueError(400, "Choose a supported sport.");
+  return sport;
+}
 export const VenueController = {
+  /** GET /api/locations/areas. The areas that have upcoming matches or approved venues. */
+  areasInUse: venueHandler(async (req) => {
+    const sport = chosenSport(req);
+    const [matches, hubs] = await Promise.all([
+      SupabaseRepo.getMatches({ sport }),
+      VenueRepo.publicHubs(sport),
+    ]);
+    const areas = new Map<string, { name: string; matches: number; venues: number }>();
+    const count = (name: string, kind: "matches" | "venues") => {
+      if (!name) return;
+      const area = areas.get(name) ?? { name, matches: 0, venues: 0 };
+      area[kind]++;
+      areas.set(name, area);
+    };
+    matches.forEach((match) => count(areaName(match.area), "matches"));
+    hubs.forEach((hub) => count(hub.areaLabel || areaName(hub.location), "venues"));
+    return {
+      areas: [...areas.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })),
+    };
+  }),
   browse: venueHandler(async (req) => {
-    const sport = req.query.sport as Sport | undefined;
-    if (sport && !sports.includes(sport))
-      throw new VenueError(400, "Choose a supported sport.");
+    const sport = chosenSport(req);
+    const areas = req.query.areas === undefined ? [] : parseAreas(req.query.areas);
+    if (!areas) throw new VenueError(400, "Choose up to 20 areas.");
     return {
       hubs: await VenueRepo.publicHubs(
         sport,
@@ -276,6 +303,7 @@ export const VenueController = {
         text(req.query.city, "City", 50) || "lahore",
         text(req.query.area, "Area", 100),
         text(req.query.areaSearch, "Area search", 100),
+        areas,
       ),
     };
   }),

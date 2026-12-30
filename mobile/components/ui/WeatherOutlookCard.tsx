@@ -44,7 +44,7 @@ export const WeatherOutlookCard: React.FC<WeatherOutlookCardProps> = ({
       <View
         className={`bg-[#141518]/25 border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm ${className}`}
       >
-        <View className="flex-row items-center justify-between mb-3">
+        <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3">
           <Text className="text-[#5C616A] text-xs font-semibold uppercase tracking-wider">
             Match-Day Weather Outlook
           </Text>
@@ -62,7 +62,7 @@ export const WeatherOutlookCard: React.FC<WeatherOutlookCardProps> = ({
       <View
         className={`bg-[#141518]/25 border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm ${className}`}
       >
-        <View className="flex-row items-center justify-between mb-2">
+        <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
           <Text className="text-[#5C616A] text-xs font-semibold uppercase tracking-wider">
             Match-Day Weather Outlook
           </Text>
@@ -122,8 +122,8 @@ export const WeatherOutlookCard: React.FC<WeatherOutlookCardProps> = ({
       className={`bg-[#141518]/25 border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm ${className}`}
     >
       {/* Header Strip: Title & Suitability Badge */}
-      <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 mb-3">
+        <View className="flex-row flex-wrap items-center max-w-full">
           <Ionicons name="cloudy-night-outline" size={15} color="#A0A5AD" />
           <Text
             style={{ color: "#A0A5AD" }}
@@ -159,9 +159,9 @@ export const WeatherOutlookCard: React.FC<WeatherOutlookCardProps> = ({
       </View>
 
       {/* Main Meteorological Metrics Grid */}
-      <View className="flex-row items-center justify-between py-2 border-y border-[rgba(255,255,255,0.08)]">
+      <View className="flex-row flex-wrap items-center justify-between gap-3 py-2 border-y border-[rgba(255,255,255,0.08)]">
         {/* Temp & Condition */}
-        <View className="flex-row items-center">
+        <View className="flex-row items-center max-w-full">
           <View className="w-10 h-10 rounded-xl bg-[#1B1D22] border border-[rgba(255,255,255,0.08)] items-center justify-center mr-2.5">
             <Ionicons
               name={getConditionIcon(weather.condition)}
@@ -169,7 +169,7 @@ export const WeatherOutlookCard: React.FC<WeatherOutlookCardProps> = ({
               color="#E85D26"
             />
           </View>
-          <View>
+          <View className="shrink">
             <Text
               style={{ color: "#FFFFFF" }}
               className="text-white text-xl font-bold tracking-tight"

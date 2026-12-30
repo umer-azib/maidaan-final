@@ -264,7 +264,7 @@ export default function SpotConfirmedScreen() {
 
         {/* 3-Step Matchmaking Progression Board */}
         <View className="mx-4 mt-6 bg-[#141518]/25 border border-white/[0.08] rounded-2xl p-4 shadow-sm">
-          <View className="flex-row items-center justify-between mb-3 pb-2 border-b border-white/[0.08]">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between mb-3 pb-2 border-b border-white/[0.08]">
             <Text className="text-[#5C616A] text-[10px] font-bold uppercase tracking-wider">
               MATCHMAKING PROGRESSION
             </Text>
@@ -276,7 +276,7 @@ export default function SpotConfirmedScreen() {
             </View>
           </View>
 
-          <View className="space-y-3">
+          <View className="gap-3">
             {/* Step 1: Request Submitted */}
             <View className="flex-row items-center">
               <View className="w-6 h-6 rounded-full bg-[#E85D26] items-center justify-center mr-3">
@@ -346,7 +346,7 @@ export default function SpotConfirmedScreen() {
             <View className="absolute inset-0 bg-[#0C0D0E]/50" />
             <View className="absolute inset-0 bg-gradient-to-t from-[#0C0D0E] via-[#0C0D0E]/30 to-transparent" />
 
-            <View className="absolute top-3 left-4 right-4 flex-row items-center justify-between">
+            <View className="absolute top-3 left-4 right-4 flex-row flex-wrap gap-2 items-center justify-between">
               <View className="bg-[#141518]/90 px-2.5 py-1 rounded-lg border border-white/[0.08]">
                 <Text className="text-[#FFFFFF] text-[10px] font-bold uppercase tracking-wider">
                   MATCH ROSTER ENTRY
@@ -377,7 +377,7 @@ export default function SpotConfirmedScreen() {
         {/* Confirmed Fixture Ticket Sheet */}
         <View className="mx-4 mt-4 bg-[#141518]/25 border border-white/[0.08] rounded-2xl p-5 shadow-sm">
           {/* Ticket Header */}
-          <View className="flex-row items-center justify-between pb-3 border-b border-white/[0.08]">
+          <View className="flex-row flex-wrap gap-2 items-center justify-between pb-3 border-b border-white/[0.08]">
             <View className="flex-row items-center">
               <MaterialCommunityIcons
                 name={getSportIcon(match.sport)}

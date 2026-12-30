@@ -182,7 +182,7 @@ export default function RequestSentScreen() {
                   />
                   <View className="absolute inset-0 bg-[#0C0D0E]/60" />
 
-                  <View className="absolute top-3 left-3 right-3 flex-row items-center justify-between">
+                  <View className="absolute top-3 left-3 right-3 flex-row flex-wrap gap-2 items-center justify-between">
                     <View className="flex-row items-center bg-[#141518]/90 px-2.5 py-1 rounded-lg border border-white/[0.08]">
                       <MaterialCommunityIcons
                         name={getSportIcon(match.sport)}
@@ -212,7 +212,7 @@ export default function RequestSentScreen() {
                 </View>
 
                 <View className="p-4">
-                  <View className="flex-row items-center justify-between pb-3 border-b border-dashed border-white/[0.08]">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between pb-3 border-b border-dashed border-white/[0.08]">
                     <View>
                       <Text className="text-[#5C616A] text-[10px] font-bold uppercase">
                         SCHEDULED TIME

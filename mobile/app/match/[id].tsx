@@ -234,7 +234,7 @@ export default function MatchDetailsScreen() {
         >
           {error}
         </Text>
-        <View className="flex-row space-x-3 mt-6">
+        <View className="flex-row gap-3 mt-6">
           <Pressable
             onPress={loadMatch}
             accessibilityRole="button"
@@ -430,7 +430,7 @@ export default function MatchDetailsScreen() {
         </View>
 
         {/* Match Details & Context Cards */}
-        <View className="px-5 pt-4 space-y-3.5">
+        <View className="px-5 pt-4 gap-3.5">
           <MatchVenueCard name={match.groundName} area={match.area} />
           {/* Weather Outlook Card */}
           <WeatherOutlookCard

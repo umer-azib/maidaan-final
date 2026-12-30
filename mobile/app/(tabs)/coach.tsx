@@ -10,6 +10,8 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "../../components/theme/Primitives";
+import { useKeyboardShown } from "../../utils/useKeyboardShown";
+import { dateAndTime } from "../../utils/pakistanTime";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "../../components/theme/Icons";
@@ -384,12 +386,7 @@ export default function AICoachScreen() {
           message.role === "user" ? ("PLAYER" as const) : ("COACH" as const),
         sport: selectedSport,
         text: message.text,
-        timestamp: new Date(message.createdAt).toLocaleString([], {
-          month: "short",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        timestamp: dateAndTime(message.createdAt),
       })),
   ];
   useEffect(() => {
@@ -397,6 +394,7 @@ export default function AICoachScreen() {
   }, [userId, fallbackSport]);
 
   const scrollViewRef = useRef<ScrollView>(null);
+  useKeyboardShown(() => scrollViewRef.current?.scrollToEnd({ animated: true }));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -438,7 +436,7 @@ export default function AICoachScreen() {
       <AmbientGlowOverlay top={-40} left={-30} size={280} opacity={0.14} />
 
       {/* TOP SECTION: AI COACH IDENTITY & VOICE TRIGGER */}
-      <View className="px-5 pt-3 pb-3 border-b border-white/[0.08] flex-col lg:flex-row items-start lg:items-center justify-between gap-3 z-20">
+      <View className="px-5 pt-3 pb-3 border-b border-white/[0.08] flex-col lg:flex-row flex-wrap items-start lg:items-center justify-between gap-3 z-20">
         <View>
           <View className="flex-row items-center">
             <Text
@@ -527,7 +525,7 @@ export default function AICoachScreen() {
 
       {/* Sport Discipline Selector Bar */}
       <View className="px-5 py-3 bg-[#0C0D0E] border-b border-white/[0.06]">
-        <View className="flex-row items-center justify-between mb-2">
+        <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
           <Text
             style={{ color: "#5C616A" }}
             className="text-[#5C616A] text-[11px] font-bold uppercase tracking-wider"
@@ -621,7 +619,6 @@ export default function AICoachScreen() {
 
       {/* Main Conversation Canvas with Keyboard Support */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         className="flex-1"
       >
@@ -634,7 +631,7 @@ export default function AICoachScreen() {
         >
           {/* Recommended Tactical Drills Carousel */}
           <View className="mb-4">
-            <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
               <Text
                 style={{ color: "#5C616A" }}
                 className="text-[#5C616A] text-xs font-bold tracking-wider uppercase"
@@ -663,7 +660,7 @@ export default function AICoachScreen() {
                   accessibilityLabel={`Ask drill: ${item.title}`}
                   className="mr-3 w-64 p-3.5 rounded-2xl bg-[#141518]/25 border border-white/[0.08] active:border-[#E85D26] shadow-sm"
                 >
-                  <View className="flex-row items-center justify-between mb-1.5">
+                  <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
                     <ArenaBadge
                       label={item.badge}
                       variant="neutral"
@@ -730,7 +727,7 @@ export default function AICoachScreen() {
                 className={`mb-4 ${isCoach ? "items-start" : "items-end"}`}
               >
                 {/* Sender Attribution */}
-                <View className="flex-row items-center mb-1.5 px-1">
+                <View className="flex-row flex-wrap items-center mb-1.5 px-1 max-w-full">
                   {isCoach ? (
                     <>
                       <View className="w-5 h-5 rounded-full bg-[#E85D26] items-center justify-center mr-1.5">
@@ -843,8 +840,8 @@ export default function AICoachScreen() {
 
                       {/* Training Routine Specifications */}
                       <View className="p-3 rounded-xl bg-[#141518]/25 border border-white/[0.06] mb-2.5">
-                        <View className="flex-row items-center justify-between border-b border-white/[0.06] pb-2 mb-2">
-                          <View>
+                        <View className="flex-row flex-wrap gap-2 items-center justify-between border-b border-white/[0.06] pb-2 mb-2">
+                          <View className="max-w-full">
                             <Text
                               style={{ color: "#5C616A" }}
                               className="text-[#5C616A] text-[10px] font-semibold"

@@ -1,3 +1,4 @@
+import { fullDate } from "../../../utils/pakistanTime";
 import React, { useCallback, useState } from "react";
 import { Text } from "../../../components/theme/Primitives";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -140,7 +141,7 @@ export default function Account() {
               <Text style={styles.error}>{details.account.reason}</Text>
             ) : null}
             <Text style={styles.text}>
-              Joined {new Date(details.account.createdAt).toLocaleDateString()}
+              Joined {fullDate(details.account.createdAt)}
             </Text>
           </Card>
           <Details title="Player profile" record={details.player} />

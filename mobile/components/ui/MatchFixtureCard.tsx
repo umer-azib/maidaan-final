@@ -63,8 +63,8 @@ export const MatchFixtureCard: React.FC<MatchFixtureCardProps> = ({
       } active:bg-[#1B1D22] active:scale-[0.99] transition-all ${className}`}
     >
       {/* Top Header: Category / Context + Glowing Spots Left Pill */}
-      <View className="flex-row items-center justify-between mb-2.5">
-        <View className="flex-row items-center">
+      <View className="flex-row items-center justify-between gap-2 mb-2.5">
+        <View className="flex-row flex-wrap items-center gap-y-1 flex-1">
           {isFeatured && (
             <View className="px-2 py-0.5 rounded-full bg-[#E85D26]/20 border border-[#E85D26]/50 mr-2">
               <Text
@@ -87,7 +87,7 @@ export const MatchFixtureCard: React.FC<MatchFixtureCardProps> = ({
               />
             )}
           </View>
-          <View className="flex-row items-center">
+          <View className="shrink">
             <Text
               style={{ color: '#A0A5AD' }}
               className="text-[#A0A5AD] text-xs font-semibold tracking-wide uppercase"
@@ -128,7 +128,7 @@ export const MatchFixtureCard: React.FC<MatchFixtureCardProps> = ({
       </Text>
 
       {/* Location & Time Info */}
-      <View className="mt-2 space-y-1">
+      <View className="mt-2 gap-1">
         <View className="flex-row items-center">
           <Ionicons name="time-outline" size={13} color="#5C616A" />
           <Text
@@ -160,7 +160,7 @@ export const MatchFixtureCard: React.FC<MatchFixtureCardProps> = ({
           <Text
             numberOfLines={1}
             style={{ color: '#BFC4CC' }}
-            className="text-[#5C616A] text-xs font-normal"
+            className="shrink text-[#5C616A] text-xs font-normal"
           >
             Host:{' '}
             <Text style={{ color: '#A0A5AD' }} className="text-[#A0A5AD] font-medium">

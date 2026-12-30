@@ -11,6 +11,8 @@ import {
   Platform,
   ActivityIndicator,
 } from "../components/theme/Primitives";
+import { useKeyboardShown } from "../utils/useKeyboardShown";
+import { dateAndTime } from "../utils/pakistanTime";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "../components/theme/Icons";
@@ -67,12 +69,7 @@ export default function ConciergeScreen() {
     toolResult: message.details.toolResult,
     action: message.details.action,
     sources: message.details.sources,
-    timestamp: new Date(message.createdAt).toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    timestamp: dateAndTime(message.createdAt),
   }));
   const inputText = history.draft;
   const setInputText = (text: string) => {
@@ -91,6 +88,8 @@ export default function ConciergeScreen() {
     }, 150);
     return () => clearTimeout(timer);
   }, [history.messages, isLoading]);
+
+  useKeyboardShown(() => scrollViewRef.current?.scrollToEnd({ animated: true }));
 
   const promptSuggestions = isCaptain
     ? CAPTAIN_PROMPT_SUGGESTIONS
@@ -115,7 +114,7 @@ export default function ConciergeScreen() {
   return (
     <ThemedScreen
       className="flex-1 bg-transparent"
-      edges={["top", "left", "right"]}
+      edges={["top", "left", "right", "bottom"]}
     >
       {/* Header (44px min touch target on back button) */}
       <View className="px-5 py-3.5 border-b border-white/[0.08] bg-[#0C0D0E] flex-row items-center justify-between">
@@ -152,7 +151,6 @@ export default function ConciergeScreen() {
 
       {/* Main Conversation Stream */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
         className="flex-1"
       >
@@ -229,7 +227,7 @@ export default function ConciergeScreen() {
               <Text className="text-[#5C616A] text-xs font-bold uppercase tracking-wider mb-2.5">
                 Suggested Questions
               </Text>
-              <View className="space-y-2">
+              <View className="gap-2">
                 {promptSuggestions.map((prompt, idx) => (
                   <Pressable
                     key={idx}
@@ -276,7 +274,7 @@ export default function ConciergeScreen() {
                   >
                     {/* Role header for assistant */}
                     {!isUser ? (
-                      <View className="flex-row items-center justify-between mb-1.5 pb-1 border-b border-white/[0.06]">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5 pb-1 border-b border-white/[0.06]">
                         <View className="flex-row items-center">
                           <Ionicons name="sparkles" size={12} color="#E85D26" />
                           <Text className="text-[#E85D26] text-[10px] font-bold uppercase tracking-wider ml-1">
@@ -402,7 +400,7 @@ export default function ConciergeScreen() {
 
         {/* Composer (44px min touch target on send button) */}
         <View className="px-5 py-3 bg-[#0C0D0E] border-t border-white/[0.08]">
-          <View className="flex-row items-center space-x-2">
+          <View className="flex-row items-center gap-2">
             <TextInput
               value={inputText}
               onChangeText={setInputText}

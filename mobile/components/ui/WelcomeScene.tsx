@@ -72,7 +72,7 @@ export default function WelcomeScene() {
             <Text style={s.brand}>
               Ma<Text style={s.orange}>i</Text>daan
             </Text>
-            <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppearanceButton /><Text style={s.label}>PLAY. CONNECT. GROW.</Text></View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:8,maxWidth:'100%'}}><AppearanceButton /><Text style={[s.label,{flexShrink:1}]}>PLAY. CONNECT. GROW.</Text></View>
           </View>
           <View
             style={[
@@ -159,6 +159,7 @@ const s = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 26,

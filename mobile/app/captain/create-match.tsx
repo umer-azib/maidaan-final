@@ -1,4 +1,4 @@
-import { normalizeMatchSchedule } from "../../utils/matchSchedule";
+import { formatMatchDate, formatMatchWhen, normalizeMatchSchedule } from "../../utils/matchSchedule";
 import { ArtworkScrollView as ThemedScroll } from "../../components/ui/Artwork";
 import { ThemedScreen } from "../../components/ui/ThemedScreen";
 import React, { useState } from "react";
@@ -10,7 +10,6 @@ import {
   TextInput,
   Modal,
   KeyboardAvoidingView,
-  Platform,
 } from "../../components/theme/Primitives";
 
 import { router, useLocalSearchParams } from "expo-router";
@@ -21,7 +20,11 @@ import { matchService } from "../../services/matchService";
 import { profileService } from "../../services/profileService";
 import { teamService } from "../../services/teamService";
 import { slotService } from "../../services/slotService";
-import { dayLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
+import { RuleError } from "../../services/matchLifecycleService";
+import { addDays, dayLabel, pakistanToday, slotTime } from "../../utils/venueCalendar";
+import { MonthPicker } from "../../components/venues/MonthPicker";
+import { TimePicker } from "../../components/venues/TimePicker";
+import { SlotPickerModal } from "../../components/venues/SlotPickerModal";
 import { ArenaHeader } from "../../components/ui/ArenaHeader";
 import { ArenaBadge } from "../../components/ui/ArenaBadge";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
@@ -109,23 +112,38 @@ const getDefaultSchedule = () =>
   normalizeMatchSchedule("Tonight", "8:30 PM - 10:00 PM");
 
 /** A venue slot the match is played in. The server checks it again when the form is sent. */
-type SlotParams = {
+interface ChosenSlot {
+  /** Set when the slot is already booked by this person. */
   bookingId?: string;
   courtId?: string;
-  startsAt?: string;
-  price?: string;
-  sport?: string;
-  venueName?: string;
-  courtName?: string;
-  location?: string;
-};
+  startsAt: string;
+  endsAt?: string;
+  price: number;
+  sport: Sport;
+  venueName: string;
+  courtName: string;
+  location: string;
+  area?: string;
+}
+type SlotParams = Partial<Record<keyof ChosenSlot, string>>;
+
+/** A slot chosen on a venue page or in My bookings. */
+function slotFromParams(params: SlotParams): ChosenSlot | null {
+  const { bookingId, courtId, startsAt, sport } = params;
+  if (!(bookingId || courtId) || !startsAt || Number.isNaN(Date.parse(startsAt)) || !sport || !(sport in SPORTS_CONFIG)) return null;
+  return {
+    bookingId, courtId, startsAt, endsAt: params.endsAt, price: Number(params.price), sport: sport as Sport,
+    venueName: params.venueName ?? "", courtName: params.courtName ?? "", location: params.location ?? "", area: params.area,
+  };
+}
+/** The server refused the slot itself, so another one has to be chosen. */
+const SLOT_PROBLEMS = ["SLOT_TAKEN", "SLOT_GONE", "SLOT_PASSED", "SLOT_CLOSED", "NO_PRICE", "PRICE_CHANGED", "OWN_VENUE", "DATE_OUT_OF_RANGE"];
 
 export default function CreateMatchScreen() {
   const params = useLocalSearchParams<SlotParams>();
-  const slot =
-    (params.bookingId || params.courtId) && params.startsAt && !Number.isNaN(Date.parse(params.startsAt)) && params.sport && params.sport in SPORTS_CONFIG
-      ? { ...params, startsAt: params.startsAt, sport: params.sport as Sport, price: Number(params.price) }
-      : null;
+  const [slot, setSlot] = useState<ChosenSlot | null>(() => slotFromParams(params));
+  const [pickingSlot, setPickingSlot] = useState(false);
+  const [typesVenue, setTypesVenue] = useState(false);
   const { currentUser, roles, captainProfile, addCaptainAccess } = useAuthStore();
 
   // Players can fill in the form too. They become a captain when they send it.
@@ -150,8 +168,7 @@ export default function CreateMatchScreen() {
       : "football";
 
   const initialSkill: SkillLevel = captainProfile?.skillLevel || "intermediate";
-  const slotDate = slot ? pakistanToday(Date.parse(slot.startsAt)) : null;
-  const initialArea = slot?.location ||
+  const initialArea =
     captainProfile?.primaryLocation?.trim() || "Model Town, Lahore";
 
   // Form State
@@ -162,16 +179,15 @@ export default function CreateMatchScreen() {
   const [format, setFormat] = useState<string>(
     SPORTS_CONFIG[initialSport].defaultFormat,
   );
-  const [date, setDate] = useState<string>(() => slotDate ?? getDefaultSchedule().date);
-  const [time, setTime] = useState<string>(
-    () =>
-      slot
-        ? new Date(Date.parse(slot.startsAt) + 5 * 3600_000).toISOString().slice(11, 16)
-        : getDefaultSchedule().startTime,
-  );
+  const [typedDate, setTypedDate] = useState<string>(() => getDefaultSchedule().date);
+  const [typedTime, setTypedTime] = useState<string>(() => getDefaultSchedule().startTime);
   const [duration, setDuration] = useState<string>("90 Mins");
-  const [groundName, setGroundName] = useState<string>(slot?.venueName ?? "");
-  const [area, setArea] = useState<string>(initialArea);
+  const [groundName, setGroundName] = useState<string>("");
+  const [typedArea, setTypedArea] = useState<string>(initialArea);
+  // A chosen slot decides the day, time and place.
+  const date = slot ? pakistanToday(Date.parse(slot.startsAt)) : typedDate;
+  const time = slot ? new Date(Date.parse(slot.startsAt) + 5 * 3600_000).toISOString().slice(11, 16) : typedTime;
+  const area = slot ? slot.area || slot.location : typedArea;
   const [totalSlots, setTotalSlots] = useState<number>(
     SPORTS_CONFIG[initialSport].defaultTotalSlots,
   );
@@ -246,6 +262,12 @@ export default function CreateMatchScreen() {
   const handleSelectSport = (newSport: Sport) => {
     setSport(newSport);
     const config = SPORTS_CONFIG[newSport];
+    if (slot && slot.sport !== newSport) {
+      setSlot(null);
+      setFormErrors((prev) => ({ ...prev, venue: `${slot.courtName} is a ${slot.sport} court. Choose a venue and slot for ${newSport}.` }));
+    } else {
+      setFormErrors((prev) => ({ ...prev, venue: "" }));
+    }
     setFormat(config.defaultFormat);
     setTotalSlots(config.defaultTotalSlots);
     setSlotsOpen(config.defaultOpenSlots);
@@ -298,7 +320,7 @@ export default function CreateMatchScreen() {
             first.
           </Text>
 
-          <View className="w-full mt-6 space-y-3">
+          <View className="w-full mt-6 gap-3">
             <PrimaryButton
               title="RETURN TO DISCOVER"
               variant="primary"
@@ -328,17 +350,13 @@ export default function CreateMatchScreen() {
     if (!title.trim() || title.trim().length < 4) {
       errors.title = "Match title must be at least 4 characters long";
     }
-    if (!groundName.trim()) {
-      errors.groundName = "Ground / Venue name is required";
+    if (!slot && !typesVenue) {
+      errors.venue = "Choose a venue and a slot";
     }
-    if (!area.trim()) {
-      errors.area = "Area / Neighborhood location is required";
-    }
-    if (!date.trim()) {
-      errors.date = "Match date is required (YYYY-MM-DD)";
-    }
-    if (!time.trim()) {
-      errors.time = "Start time is required (24-hour HH:mm)";
+    if (!slot && typesVenue) {
+      if (!groundName.trim()) errors.groundName = "Ground / Venue name is required";
+      if (!area.trim()) errors.area = "Area / Neighborhood location is required";
+      if (Date.parse(`${date}T${time}:00+05:00`) <= Date.now()) errors.time = "This time has already passed. Choose a later one";
     }
     if (slotsOpen < 1) {
       errors.slotsOpen =
@@ -348,8 +366,10 @@ export default function CreateMatchScreen() {
       errors.slotsOpen = "Leave one place for yourself as captain";
     }
 
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    // The fields can be off the screen, so the first problem is also shown next to the button.
+    const [first] = Object.values(errors);
+    setFormErrors(first ? { ...errors, submit: `${first}.` } : {});
+    return !first;
   };
 
   const handleResetForm = () => {
@@ -360,11 +380,13 @@ export default function CreateMatchScreen() {
     );
     setFormat(config.defaultFormat);
     const defaultSchedule = getDefaultSchedule();
-    setDate(defaultSchedule.date);
-    setTime(defaultSchedule.startTime);
+    setTypedDate(defaultSchedule.date);
+    setTypedTime(defaultSchedule.startTime);
+    setSlot(null);
+    setTypesVenue(false);
     setDuration("90 Mins");
     setGroundName("");
-    setArea(initialArea);
+    setTypedArea(initialArea);
     setTotalSlots(config.defaultTotalSlots);
     setSlotsOpen(config.defaultOpenSlots);
     setSkillLevel(initialSkill);
@@ -440,9 +462,9 @@ export default function CreateMatchScreen() {
           id: matchId!,
           title: details.title,
           date: matchDate,
-          time: slotTime(slot.startsAt),
+          time: matchStartTime,
           slotsOpen,
-          groundName: slot.venueName ?? "",
+          groundName: slot.venueName,
         });
         setShowSuccessModal(true);
         return;
@@ -467,6 +489,11 @@ export default function CreateMatchScreen() {
       setCreatedFixture(newFixture);
       setShowSuccessModal(true);
     } catch (err: any) {
+      if (slot && !slot.bookingId && err instanceof RuleError && SLOT_PROBLEMS.includes(err.code ?? "")) {
+        setSlot(null);
+        setFormErrors({ venue: err.message, submit: err.message });
+        return;
+      }
       console.error("[CreateMatchScreen] Publish error:", err);
       setFormErrors({
         submit:
@@ -481,11 +508,11 @@ export default function CreateMatchScreen() {
   const activeSportConfig = SPORTS_CONFIG[sport];
   const activeSkillConfig = SKILL_METAS[skillLevel];
   const reservedCount = totalSlots - slotsOpen;
+  const step = typesVenue && !slot ? 5 : 4; // Only a typed venue needs the schedule step.
 
   return (
     <ThemedScreen className="flex-1 bg-transparent" edges={["top"]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
         {/* Modern Athletic Header */}
@@ -551,7 +578,7 @@ export default function CreateMatchScreen() {
           {/* STEP 1: SPORT SELECTION */}
           {/* ================================================================= */}
           <View className="px-4 mt-4">
-            <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
               <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
                 1. Select Sport
               </Text>
@@ -560,8 +587,8 @@ export default function CreateMatchScreen() {
               </Text>
             </View>
 
-            <View className="flex-row space-x-2">
-              {(slot ? [slot.sport] : (["football", "cricket", "padel", "badminton"] as Sport[])).map(
+            <View className="flex-row gap-2">
+              {(slot?.bookingId ? [slot.sport] : (["football", "cricket", "padel", "badminton"] as Sport[])).map(
                 (s) => {
                   const conf = SPORTS_CONFIG[s];
                   const isSelected = sport === s;
@@ -583,7 +610,10 @@ export default function CreateMatchScreen() {
                         color={isSelected ? "#0C0D0E" : "#A0A5AD"}
                       />
                       <Text
-                        className={`text-[11px] font-bold uppercase tracking-wider mt-1.5 ${
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        className={`text-[10px] font-bold uppercase mt-1.5 ${
                           isSelected ? "text-[#0C0D0E]" : "text-[#A0A5AD]"
                         }`}
                       >
@@ -644,89 +674,145 @@ export default function CreateMatchScreen() {
           </View>
 
           {/* ================================================================= */}
-          {/* STEP 3: SCHEDULE & TIMING */}
+          {/* STEP 3: VENUE AND SLOT */}
           {/* ================================================================= */}
-          {slot ? (
-            <View className="px-4 mt-6">
-              <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
-                3. Your slot
-              </Text>
-              <View className="bg-[#141518]/25 p-4 rounded-2xl border border-[#E85D26]/40" style={{ gap: 4 }}>
-                <Text className="text-[#FFFFFF] text-sm font-bold">
-                  {slot.venueName}, {slot.courtName}
-                </Text>
-                <Text style={{ color: "#D4D7DC" }} className="text-sm">
-                  {dayLabel(date)}, {slotTime(slot.startsAt)}
-                </Text>
-                <Text className="text-[#A0A5AD] text-xs leading-4">
-                  Rs. {slot.price.toLocaleString("en-PK")} for the whole slot. Pay at venue.{" "}
-                  {slot.bookingId ? "You have already booked it." : "Creating the match books it for you."}
-                </Text>
-              </View>
-            </View>
-          ) : (
-          <>
           <View className="px-4 mt-6">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
-              3. Schedule & Duration
+              3. Venue & Slot
+            </Text>
+            {slot ? (
+              <View className="bg-[#141518]/25 p-4 rounded-2xl border border-[#E85D26]/40 gap-2">
+                {(
+                  [
+                    ["Venue", slot.venueName],
+                    ["Area", area],
+                    ["Court", slot.courtName],
+                    ["Date", dayLabel(date)],
+                    ["Start time", slotTime(slot.startsAt)],
+                    ["Duration", slot.endsAt ? `${Math.round((Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 60_000)} minutes` : ""],
+                    ["Slot price", `Rs. ${slot.price.toLocaleString("en-PK")}, pay at venue`],
+                  ] as const
+                ).map(([label, value]) =>
+                  value ? (
+                    <View key={label} className="flex-row gap-3">
+                      <Text style={{ width: 84 }} className="text-[#A0A5AD] text-xs leading-5">{label}</Text>
+                      <Text className="text-[#FFFFFF] text-sm font-bold flex-1">{value}</Text>
+                    </View>
+                  ) : null,
+                )}
+                <Text className="text-[#A0A5AD] text-xs leading-4">
+                  {slot.bookingId ? "You have already booked this slot." : "Creating the match books this slot for you."}
+                </Text>
+                {slot.bookingId ? null : (
+                  <PrimaryButton title="Change" size="sm" variant="outline" onPress={() => setPickingSlot(true)} />
+                )}
+              </View>
+            ) : typesVenue ? (
+              <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08]">
+              <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
+                Ground / Venue Name
+              </Text>
+              <TextInput
+                value={groundName}
+                onChangeText={(text) => {
+                  setGroundName(text);
+                  if (formErrors.groundName) {
+                    setFormErrors((prev) => ({ ...prev, groundName: "" }));
+                  }
+                }}
+                placeholder="e.g. Model Town Football Turf, Pitch 1"
+                placeholderTextColor="#5C616A"
+                className="text-[#FFFFFF] text-sm font-bold bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08] mb-3"
+              />
+              {formErrors.groundName ? (
+                <Text className="text-[#F4A261] text-xs font-medium mb-2">
+                  {formErrors.groundName}
+                </Text>
+              ) : null}
+
+              <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
+                Area / Neighborhood
+              </Text>
+              <TextInput
+                value={typedArea}
+                onChangeText={(text) => {
+                  setTypedArea(text);
+                  if (formErrors.area) {
+                    setFormErrors((prev) => ({ ...prev, area: "" }));
+                  }
+                }}
+                placeholder="e.g. Model Town, Lahore"
+                placeholderTextColor="#5C616A"
+                className="text-[#FFFFFF] text-sm font-bold bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08]"
+              />
+              {formErrors.area ? (
+                <Text className="text-[#F4A261] text-xs font-medium mt-1">
+                  {formErrors.area}
+                </Text>
+              ) : null}
+            </View>
+            ) : (
+              <Pressable
+                onPress={() => setPickingSlot(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a venue and slot"
+                className="bg-[#1B1D22] p-4 rounded-2xl border border-white/[0.08] flex-row items-center gap-3"
+              >
+                <Ionicons name="location-outline" size={20} color="#E85D26" />
+                <Text className="text-[#FFFFFF] text-sm font-bold flex-1">Choose a venue and slot</Text>
+                <Ionicons name="chevron-forward" size={18} color="#E85D26" />
+              </Pressable>
+            )}
+            {formErrors.venue ? (
+              <Text accessibilityRole="alert" className="text-[#F4A261] text-xs font-medium mt-2">{formErrors.venue}</Text>
+            ) : null}
+            {slot ? null : (
+              <Pressable
+                onPress={() => {
+                  setTypesVenue((typing) => !typing);
+                  setFormErrors({});
+                }}
+                accessibilityRole="button"
+                className="min-h-[44px] justify-center"
+              >
+                <Text className="text-[#E85D26] text-xs font-bold">
+                  {typesVenue ? "Choose a listed venue instead" : "My venue isn't listed"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
+          {/* ================================================================= */}
+          {/* STEP 4: SCHEDULE, ONLY FOR A TYPED VENUE */}
+          {/* ================================================================= */}
+          {typesVenue && !slot ? (
+          <View className="px-4 mt-6">
+            <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
+              4. Schedule & Duration
             </Text>
 
-            <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] space-y-3">
-              {/* Editable Date and Start Time */}
-              <View className="gap-3">
-                <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
-                  Match Date (YYYY-MM-DD)
-                </Text>
-                <TextInput
-                  value={date}
-                  onChangeText={(value) => {
-                    setDate(value);
-                    if (formErrors.date)
-                      setFormErrors((prev) => ({ ...prev, date: "" }));
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#5C616A"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                  className="text-[#FFFFFF] text-sm font-bold font-mono bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08]"
-                />
-                {formErrors.date ? (
-                  <Text className="text-[#F4A261] text-xs">
-                    {formErrors.date}
-                  </Text>
-                ) : null}
-              </View>
+            <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] gap-3">
+              <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">Match Date</Text>
+              <Text className="text-[#FFFFFF] text-sm font-bold">{formatMatchDate(typedDate)}</Text>
+              <MonthPicker
+                value={typedDate}
+                today={pakistanToday()}
+                lastDate={addDays(pakistanToday(), 365)}
+                onChange={setTypedDate}
+              />
 
-              <View className="pt-3 border-t border-white/[0.08]">
-                <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
-                  Start Time (24-hour HH:mm)
-                </Text>
-                <TextInput
-                  value={time}
-                  onChangeText={(value) => {
-                    setTime(value);
-                    if (formErrors.time)
-                      setFormErrors((prev) => ({ ...prev, time: "" }));
-                  }}
-                  placeholder="20:30"
-                  placeholderTextColor="#5C616A"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                  className="text-[#FFFFFF] text-sm font-bold font-mono bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08]"
-                />
-                {formErrors.time ? (
-                  <Text className="text-[#F4A261] text-xs mt-1">
-                    {formErrors.time}
-                  </Text>
-                ) : null}
+              <View className="pt-3 border-t border-white/[0.08] gap-2">
+                <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">Start Time, Pakistan time</Text>
+                <TimePicker value={typedTime} onChange={setTypedTime} />
+                {formErrors.time ? <Text className="text-[#F4A261] text-xs">{formErrors.time}</Text> : null}
               </View>
 
               {/* Duration Selector */}
-              <View className="pt-3 border-t border-white/[0.08] flex-row items-center justify-between">
+              <View className="pt-3 border-t border-white/[0.08] gap-2">
                 <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">
                   Estimated Duration
                 </Text>
-                <View className="flex-row space-x-1.5">
+                <View className="flex-row gap-1.5">
                   {["60 Mins", "90 Mins", "120 Mins"].map((dur) => {
                     const isSelected = duration === dur;
                     return (
@@ -753,75 +839,15 @@ export default function CreateMatchScreen() {
               </View>
             </View>
           </View>
-
-          {/* ================================================================= */}
-          {/* STEP 4: GROUND & LOCATION */}
-          {/* ================================================================= */}
-          <View className="px-4 mt-6">
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
-                4. Venue & Locality
-              </Text>
-              <Text className="text-[#5C616A] text-[10px] font-mono">
-                Lahore Circuit
-              </Text>
-            </View>
-
-            <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] mb-2">
-              <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
-                Ground / Venue Name
-              </Text>
-              <TextInput
-                value={groundName}
-                onChangeText={(text) => {
-                  setGroundName(text);
-                  if (formErrors.groundName) {
-                    setFormErrors((prev) => ({ ...prev, groundName: "" }));
-                  }
-                }}
-                placeholder="e.g. Model Town Football Turf, Pitch 1"
-                placeholderTextColor="#5C616A"
-                className="text-[#FFFFFF] text-sm font-bold bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08] mb-3"
-              />
-              {formErrors.groundName ? (
-                <Text className="text-[#F4A261] text-xs font-medium mb-2">
-                  {formErrors.groundName}
-                </Text>
-              ) : null}
-
-              <Text className="text-[#5C616A] text-[10px] font-mono uppercase mb-2 font-bold">
-                Area / Neighborhood
-              </Text>
-              <TextInput
-                value={area}
-                onChangeText={(text) => {
-                  setArea(text);
-                  if (formErrors.area) {
-                    setFormErrors((prev) => ({ ...prev, area: "" }));
-                  }
-                }}
-                placeholder="e.g. Model Town, Lahore"
-                placeholderTextColor="#5C616A"
-                className="text-[#FFFFFF] text-sm font-bold bg-[#1B1D22] p-3 rounded-xl border border-white/[0.08]"
-              />
-              {formErrors.area ? (
-                <Text className="text-[#F4A261] text-xs font-medium mt-1">
-                  {formErrors.area}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-
-          </>
-          )}
+          ) : null}
 
           {/* ================================================================= */}
           {/* STEP 5: SQUAD CAPACITY & OPEN SLOTS */}
           {/* ================================================================= */}
           <View className="px-4 mt-6">
-            <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
               <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
-                {slot ? 4 : 5}. Squad Slots & Vacancy
+                {step}. Squad Slots & Vacancy
               </Text>
               <ArenaBadge
                 label={`${slotsOpen} VACANCIES`}
@@ -842,7 +868,7 @@ export default function CreateMatchScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-row items-center space-x-2">
+                <View className="flex-row items-center gap-2">
                   <Pressable
                     onPress={() => handleAdjustTotalSlots(-1)}
                     accessibilityRole="button"
@@ -880,7 +906,7 @@ export default function CreateMatchScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-row items-center space-x-2">
+                <View className="flex-row items-center gap-2">
                   <Pressable
                     onPress={() => handleAdjustOpenSlots(-1)}
                     accessibilityRole="button"
@@ -915,7 +941,7 @@ export default function CreateMatchScreen() {
 
               {/* Visual Breakdown Strip */}
               <View className="mt-4 pt-3 border-t border-white/[0.08]">
-                <View className="flex-row justify-between text-[11px] font-mono mb-2">
+                <View className="flex-row flex-wrap gap-2 justify-between text-[11px] font-mono mb-2">
                   <Text className="text-[#A0A5AD] text-xs">
                     Roster Status ({reservedCount} filled + {slotsOpen} open)
                   </Text>
@@ -936,7 +962,7 @@ export default function CreateMatchScreen() {
                   />
                 </View>
 
-                <View className="flex-row items-center justify-between mt-2.5">
+                <View className="flex-row flex-wrap gap-2 items-center justify-between mt-2.5">
                   <View className="flex-row items-center">
                     <View className="w-2.5 h-2.5 rounded-full bg-[#7FD1AE] mr-1.5" />
                     <Text className="text-[#A0A5AD] text-xs">
@@ -958,9 +984,9 @@ export default function CreateMatchScreen() {
           {/* STEP 6: SKILL TIER */}
           {/* ================================================================= */}
           <View className="px-4 mt-6">
-            <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-2">
               <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold">
-                {slot ? 5 : 6}. Skill Tier Specification
+                {step + 1}. Skill Tier Specification
               </Text>
               <ArenaBadge
                 label={activeSkillConfig.badge}
@@ -969,7 +995,7 @@ export default function CreateMatchScreen() {
               />
             </View>
 
-            <View className="flex-row space-x-2">
+            <View className="flex-row gap-2">
               {(["beginner", "intermediate", "advanced"] as SkillLevel[]).map(
                 (lvl) => {
                   const conf = SKILL_METAS[lvl];
@@ -978,15 +1004,18 @@ export default function CreateMatchScreen() {
                     <Pressable
                       key={lvl}
                       onPress={() => setSkillLevel(lvl)}
-                      className={`flex-1 p-3.5 rounded-2xl border ${
+                      className={`flex-1 py-3.5 px-2 rounded-2xl border ${
                         isSelected
                           ? "bg-[#1B1D22] border-[#E85D26] shadow-sm"
                           : "bg-[#141518]/25 border-white/[0.08] active:bg-[#1B1D22]"
                       }`}
                     >
-                      <View className="flex-row items-center justify-between mb-1">
+                      <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1">
                         <Text
-                          className={`text-xs font-black uppercase ${
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.7}
+                          className={`text-[11px] font-black uppercase shrink ${
                             isSelected ? "text-[#E85D26]" : "text-[#FFFFFF]"
                           }`}
                         >
@@ -1008,13 +1037,13 @@ export default function CreateMatchScreen() {
           {/* ================================================================= */}
           <View className="px-4 mt-6">
             <Text className="text-[#A0A5AD] text-xs font-mono uppercase tracking-wider font-bold mb-2">
-              {slot ? 6 : 7}. Split & Details
+              {step + 2}. Split & Details
             </Text>
 
-            <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] space-y-3">
+            <View className="bg-[#141518]/25 p-4 rounded-2xl border border-white/[0.08] gap-3">
               {/* Fee per player */}
               <View>
-                <View className="flex-row items-center justify-between mb-1.5">
+                <View className="flex-row flex-wrap gap-2 items-center justify-between mb-1.5">
                   <Text className="text-[#5C616A] text-[10px] font-mono uppercase font-bold">
                     Pitch Fee Per Player
                   </Text>
@@ -1074,7 +1103,7 @@ export default function CreateMatchScreen() {
             <WeatherOutlookCard
               weather={weather}
               loading={weatherLoading}
-              timeContext={`${date} • ${time}`}
+              timeContext={formatMatchWhen(date, time)}
               sport={sport}
             />
           </View>
@@ -1113,6 +1142,22 @@ export default function CreateMatchScreen() {
             </Text>
           </View>
         </ThemedScroll>
+
+        {pickingSlot ? (
+          <SlotPickerModal
+            sport={sport}
+            onClose={() => setPickingSlot(false)}
+            onChoose={(venue, { court, slot: free }) => {
+              setSlot({
+                courtId: court.id, startsAt: free.startsAt, endsAt: free.endsAt, price: free.price, sport: court.sport,
+                venueName: venue.name, courtName: court.name, location: venue.location, area: venue.areaLabel,
+              });
+              setTypesVenue(false);
+              setFormErrors({});
+              setPickingSlot(false);
+            }}
+          />
+        ) : null}
 
         <Modal
           visible={askToBecomeCaptain}
@@ -1158,17 +1203,17 @@ export default function CreateMatchScreen() {
           animationType="fade"
           onRequestClose={() => {
             setShowSuccessModal(false);
-            if (slot && createdFixture) router.replace(`/match/${createdFixture.id}`);
-            else handleResetForm();
+            handleResetForm();
           }}
         >
-          <View className="flex-1 bg-[#0C0D0E]/85 items-center justify-center p-5">
-            <View className="w-full max-w-sm bg-[#141518]/25 rounded-2xl p-6 border border-white/[0.08] shadow-2xl">
+          <View className="flex-1 bg-[#0C0D0E]/85">
+          <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 20 }}>
+            <View className="w-full max-w-sm bg-[#141518] rounded-2xl p-6 border border-white/[0.12]">
               <View className="w-12 h-12 rounded-xl bg-[#E85D26] items-center justify-center mb-3">
                 <Ionicons name="checkmark-sharp" size={26} color="#0C0D0E" />
               </View>
 
-              <ArenaBadge label="MATCH SCHEDULED" variant="olive" size="sm" />
+              <ArenaBadge label="MATCH SCHEDULED" variant="olive" size="sm" className="self-start" />
 
               <Text className="text-[#FFFFFF] text-lg font-black uppercase tracking-tight mt-2">
                 Fixture Created
@@ -1181,7 +1226,7 @@ export default function CreateMatchScreen() {
 
               {/* Fixture Summary Card */}
               {createdFixture ? (
-                <View className="my-4 p-3.5 bg-[#1B1D22] rounded-xl border border-white/[0.08]">
+                <View className="my-5 p-3.5 bg-[#1B1D22] rounded-xl border border-white/[0.08]">
                   <Text
                     className="text-[#FFFFFF] text-xs font-black uppercase"
                     numberOfLines={1}
@@ -1189,9 +1234,9 @@ export default function CreateMatchScreen() {
                     {createdFixture.title}
                   </Text>
 
-                  <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-white/[0.08]">
-                    <Text className="text-[#A0A5AD] text-xs font-mono">
-                      {createdFixture.date} • {createdFixture.time}
+                  <View className="flex-row items-center justify-between gap-2 mt-2 pt-2 border-t border-white/[0.08]">
+                    <Text className="text-[#A0A5AD] text-xs flex-1">
+                      {formatMatchWhen(createdFixture.date, createdFixture.time)}
                     </Text>
                     <ArenaBadge
                       label={`${createdFixture.slotsOpen} OPEN`}
@@ -1212,7 +1257,7 @@ export default function CreateMatchScreen() {
               ) : null}
 
               {/* Action Buttons */}
-              <View className="space-y-2 mt-2">
+              <View className="gap-3">
                 <PrimaryButton
                   title="VIEW MATCH DETAILS"
                   variant="primary"
@@ -1238,19 +1283,17 @@ export default function CreateMatchScreen() {
                   }}
                 />
 
-                {slot ? null : <Pressable
+                <PrimaryButton
+                  title="CREATE ANOTHER"
+                  variant="secondary"
                   onPress={() => {
                     setShowSuccessModal(false);
                     handleResetForm();
                   }}
-                  className="py-3 items-center bg-[#1B1D22] rounded-xl border border-white/[0.08] active:bg-white/5 mt-1"
-                >
-                  <Text className="text-[#FFFFFF] text-xs font-bold uppercase tracking-wider">
-                    Create Another
-                  </Text>
-                </Pressable>}
+                />
               </View>
             </View>
+          </ScrollView>
           </View>
         </Modal>
       </KeyboardAvoidingView>
